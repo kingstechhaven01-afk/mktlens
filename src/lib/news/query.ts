@@ -29,3 +29,13 @@ export async function recentAlerts(limit = 10) {
   const db = await getDb();
   return db.select().from(schema.alerts).orderBy(desc(schema.alerts.createdAt)).limit(limit);
 }
+
+/** When each data feed was last updated, so stale data is obvious. */
+export async function dataFreshness() {
+  const db = await getDb();
+  const [p] = await db.select({ d: sql<string | null>`max(${schema.prices.day})::text` }).from(schema.prices);
+  const [n] = await db.select({ d: sql<Date | null>`max(${schema.newsItems.fetchedAt})` }).from(schema.newsItems);
+  const [c] = await db.select({ d: sql<Date | null>`max(${schema.companies.updatedAt})` }).from(schema.companies);
+  const [a] = await db.select({ d: sql<Date | null>`max(${schema.alerts.sentAt})` }).from(schema.alerts);
+  return { lastPriceDay: p?.d ?? null, lastNews: n?.d ? new Date(n.d) : null, companyList: c?.d ? new Date(c.d) : null, lastTelegram: a?.d ? new Date(a.d) : null };
+}

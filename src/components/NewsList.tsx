@@ -7,7 +7,9 @@ export type NewsRow = {
 };
 
 const LABEL: Record<string, [string, string]> = {
-  confirmed: ["Confirmed", "text-up border-up/40"],
+  official: ["Official", "text-up border-up/60 font-semibold"],
+  confirmed: ["Confirmed · 2+ outlets", "text-up border-up/40"],
+  developing: ["Developing · one source, be careful", "text-warn border-warn/40"],
   unverified: ["Unverified · be careful", "text-warn border-warn/40"],
   contradicted: ["Contradicted · likely false", "text-down border-down/40"],
 };
@@ -17,7 +19,7 @@ export function NewsList({ items }: { items: NewsRow[] }) {
   return (
     <ul className="divide-y divide-line">
       {items.map((n) => {
-        const [label, cls] = LABEL[n.credibility] ?? LABEL.unverified;
+        const [label, cls] = LABEL[n.credibility] ?? LABEL.developing;
         return (
           <li key={n.id} className="py-3 space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -32,7 +34,7 @@ export function NewsList({ items }: { items: NewsRow[] }) {
                 <Link key={c.ticker} href={`/companies/${c.ticker}`} className="text-accent" title={c.why ?? ""}>{c.ticker}</Link>))}
               </div>
             )}
-            {n.credibility !== "confirmed" && n.credibilityNote && <p className="text-xs text-muted">{n.credibilityNote}</p>}
+            {n.credibility !== "official" && n.credibilityNote && <p className="text-xs text-muted">{n.credibilityNote}</p>}
           </li>
         );
       })}

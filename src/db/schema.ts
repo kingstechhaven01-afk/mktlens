@@ -50,7 +50,7 @@ export const watchlist = pgTable("watchlist", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [uniqueIndex("watch_owner_company").on(t.owner, t.companyId)]);
 
-// News and filings. credibility: confirmed | unverified | contradicted
+// News and filings. credibility: official | confirmed (2+ outlets) | developing (1 source) | contradicted
 export const newsItems = pgTable("news_items", {
   id: serial("id").primaryKey(),
   url: text("url").notNull(),

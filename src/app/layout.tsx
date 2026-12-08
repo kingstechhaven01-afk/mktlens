@@ -16,7 +16,7 @@ export const viewport: Viewport = { themeColor: "#0b1220" };
 
 const nav = [
   ["/", "Overview"], ["/portfolio", "Portfolio"], ["/watchlist", "Watchlist"],
-  ["/companies", "Companies"], ["/news", "News"], ["/assistant", "Ask MktLens"],
+  ["/companies", "Companies"], ["/news", "News"], ["/learn", "Learn"], ["/assistant", "Ask MktLens"],
 ] as const;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

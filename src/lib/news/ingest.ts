@@ -1,6 +1,6 @@
 import "server-only";
 import { XMLParser } from "fast-xml-parser";
-import { eq } from "drizzle-orm";
+import { and, eq, gte, ne } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { FEEDS, THEMES, type Feed } from "./feeds";
 import { buildMatchers } from "./match";
@@ -59,19 +59,20 @@ export async function refreshNews() {
     const [row] = await db.insert(schema.newsItems).values({
       url: item.url, title: item.title, summary: item.summary, sourceName: item.feed.name, sourceKind: item.feed.kind,
       publishedAt: item.publishedAt && !isNaN(item.publishedAt.getTime()) ? item.publishedAt : null,
-      credibility: official ? "confirmed" : "unverified",
-      credibilityNote: official ? `Official source: ${item.feed.name}.` : `Reported by ${item.feed.name}. Not yet matched to an official filing.`,
+      credibility: official ? "official" : "developing",
+      credibilityNote: official ? `Official source: ${item.feed.name}.` : `Only ${item.feed.name} so far. Not yet confirmed by a second outlet or an official filing.`,
       themes: themes.join(","),
     }).onConflictDoNothing().returning({ id: schema.newsItems.id });
     if (!row) continue;
     added++;
+    if (!official) await crossCheck(row.id, item);
     for (const { m, why } of hits) {
       await db.insert(schema.newsCompanies).values({ newsId: row.id, companyId: m.id, why }).onConflictDoNothing();
       tagged++;
       if (held.has(m.id) || watched.has(m.id)) {
         await queueAlert({
           companyId: m.id, kind: themes.includes("insider dealing") ? "insider" : themes.includes("dividend") ? "dividend" : "news",
-          message: `${m.ticker}${held.has(m.id) ? " (you hold this)" : ""}: ${item.title} — ${item.feed.name}${official ? "" : " · unverified"}`,
+          message: `${m.ticker}${held.has(m.id) ? " (you hold this)" : ""}: ${item.title} — ${item.feed.name}${official ? "" : " · one source so far, be careful"}`,
           sourceUrl: item.url,
         });
       }
@@ -85,4 +86,27 @@ export async function companyNews(companyId: number, limit = 20) {
   return db.select({ n: schema.newsItems, why: schema.newsCompanies.why }).from(schema.newsCompanies)
     .innerJoin(schema.newsItems, eq(schema.newsCompanies.newsId, schema.newsItems.id))
     .where(eq(schema.newsCompanies.companyId, companyId)).limit(limit);
+}
+
+const STOP = new Set(["the","a","an","of","to","in","on","for","and","as","at","by","with","from","is","its","it","after","over","new","says","plc"]);
+const tokens = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9₦ ]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)));
+function similarity(a: string, b: string) {
+  const A = tokens(a), B = tokens(b);
+  const inter = [...A].filter((w) => B.has(w)).length;
+  return inter / Math.max(1, Math.min(A.size, B.size));
+}
+
+/** "Confirmed" = a different outlet reported a very similar headline within 48 hours. */
+async function crossCheck(newsId: number, item: RawItem) {
+  const db = await getDb();
+  const since = new Date((item.publishedAt?.getTime() ?? Date.now()) - 48 * 3600e3);
+  const others = await db.select().from(schema.newsItems)
+    .where(and(gte(schema.newsItems.fetchedAt, since), ne(schema.newsItems.sourceName, item.feed.name), ne(schema.newsItems.id, newsId)));
+  const match = others.find((o) => similarity(o.title, item.title) >= 0.6);
+  if (!match) return;
+  const note = (src: string) => `Also reported by ${src}. Two outlets agree; still check the official filing before acting.`;
+  await db.update(schema.newsItems).set({ credibility: "confirmed", credibilityNote: note(match.sourceName) }).where(eq(schema.newsItems.id, newsId));
+  if (match.credibility === "developing") {
+    await db.update(schema.newsItems).set({ credibility: "confirmed", credibilityNote: note(item.feed.name) }).where(eq(schema.newsItems.id, match.id));
+  }
 }

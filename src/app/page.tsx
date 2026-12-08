@@ -4,12 +4,15 @@ import { getHoldings, companyCount } from "@/lib/portfolio";
 import { money, pct } from "@/lib/num";
 import { ActionButton } from "@/components/ActionForm";
 import { importNgxCompanies, syncPrices, refreshNewsAction } from "./actions";
-import { latestNews, recentAlerts } from "@/lib/news/query";
+import { latestNews, recentAlerts, dataFreshness } from "@/lib/news/query";
 import { NewsList } from "@/components/NewsList";
+
+const fmt = (d: Date | null) => d ? d.toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" }) : "never";
+const staleDays = (day: string | null) => day ? (Date.now() - new Date(day).getTime()) / 864e5 : 0;
 
 export default async function Overview() {
   await connection();
-  const [holdings, count, alerts] = await Promise.all([getHoldings(), companyCount(), recentAlerts(8)]);
+  const [holdings, count, alerts, fresh] = await Promise.all([getHoldings(), companyCount(), recentAlerts(8), dataFreshness()]);
   const myNews = await latestNews({ companyIds: holdings.map((h) => h.companyId), limit: 8 });
   const invested = holdings.reduce((s, h) => s + h.invested, 0);
   const value = holdings.reduce((s, h) => s + (h.marketValue ?? h.invested), 0);
@@ -43,6 +46,14 @@ export default async function Overview() {
           </ul>
         </div>
       )}
+
+      <div className="card text-xs text-muted flex flex-wrap gap-x-6 gap-y-1">
+        <span className="text-fg font-medium">Data freshness</span>
+        <span>Prices up to: <b className={staleDays(fresh.lastPriceDay) > 4 ? "text-warn" : "text-fg"}>{fresh.lastPriceDay ?? "none yet"}</b></span>
+        <span>News checked: <b className="text-fg">{fmt(fresh.lastNews)}</b></span>
+        <span>Company list: <b className="text-fg">{fmt(fresh.companyList)}</b></span>
+        <span>Last Telegram alert: <b className="text-fg">{fmt(fresh.lastTelegram)}</b></span>
+      </div>
 
       <div className="card flex flex-wrap gap-4">
         <ActionButton action={importNgxCompanies} label={count ? `Refresh NGX list (${count} loaded)` : "Load NGX companies"} />
