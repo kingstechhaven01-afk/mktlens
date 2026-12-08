@@ -3,13 +3,17 @@ import { connection } from "next/server";
 import { getHoldings, companyCount } from "@/lib/portfolio";
 import { money, pct } from "@/lib/num";
 import { ActionButton } from "@/components/ActionForm";
-import { importNgxCompanies, syncPrices } from "./actions";
+import { importNgxCompanies, syncPrices, refreshNewsAction } from "./actions";
+import { latestNews, recentAlerts } from "@/lib/news/query";
+import { NewsList } from "@/components/NewsList";
 
 export default async function Overview() {
   await connection();
-  const [holdings, count] = await Promise.all([getHoldings(), companyCount()]);
+  const [holdings, count, alerts] = await Promise.all([getHoldings(), companyCount(), recentAlerts(8)]);
+  const myNews = await latestNews({ companyIds: holdings.map((h) => h.companyId), limit: 8 });
   const invested = holdings.reduce((s, h) => s + h.invested, 0);
   const value = holdings.reduce((s, h) => s + (h.marketValue ?? h.invested), 0);
+  const unpriced = holdings.filter((h) => h.marketValue == null).map((h) => h.ticker);
   const divs = holdings.reduce((s, h) => s + h.dividends, 0);
   const realised = holdings.reduce((s, h) => s + h.realised, 0);
   const setup = [
@@ -17,6 +21,7 @@ export default async function Overview() {
     { done: count > 0, text: "Load the NGX company list" },
     { done: holdings.length > 0, text: "Add your Bamboo / Afro Invest holdings" },
     { done: !!process.env.ANTHROPIC_API_KEY, text: "Add an Anthropic key (ANTHROPIC_API_KEY) for the AI assistant" },
+    { done: !!process.env.TELEGRAM_BOT_TOKEN && !!process.env.TELEGRAM_CHAT_ID, text: "Connect Telegram for alerts (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID)" },
   ];
   return (
     <div className="space-y-6">
@@ -28,6 +33,7 @@ export default async function Overview() {
           <div key={k} className="card"><div className="text-xs text-muted">{k}</div><div className="num text-lg mt-1">{v}</div></div>
         ))}
       </div>
+      {unpriced.length > 0 && <p className="text-xs text-warn">No price yet for {unpriced.join(", ")}: counted at what you paid until prices are updated.</p>}
 
       {setup.some((s) => !s.done) && (
         <div className="card">
@@ -41,6 +47,7 @@ export default async function Overview() {
       <div className="card flex flex-wrap gap-4">
         <ActionButton action={importNgxCompanies} label={count ? `Refresh NGX list (${count} loaded)` : "Load NGX companies"} />
         <ActionButton action={syncPrices} label="Update prices for my stocks" />
+        <ActionButton action={refreshNewsAction} label="Refresh news" />
       </div>
 
       <div className="card">
@@ -55,6 +62,17 @@ export default async function Overview() {
                 <td className={`num ${(h.unrealised ?? 0) >= 0 ? "text-up" : "text-down"}`}>{h.unrealised != null ? `${money(h.unrealised, h.currency)} (${pct(h.unrealisedPct)})` : "—"}</td>
               </tr>))}</tbody></table>
         )}
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-4">
+        <div className="card">
+          <h2 className="font-medium mb-2">Alerts</h2>
+          {alerts.length === 0 ? <p className="text-sm text-muted">No alerts yet.</p> : (
+            <ul className="text-sm space-y-2">{alerts.map((a) => (
+              <li key={a.id}><span className="text-xs text-muted">{a.createdAt.toLocaleString("en-NG", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Lagos" })} · {a.kind}{a.sentAt ? " · sent" : ""}</span><br />
+                {a.sourceUrl ? <a href={a.sourceUrl} target="_blank" rel="noopener noreferrer" className="hover:text-accent">{a.message}</a> : a.message}</li>))}</ul>)}
+        </div>
+        <div className="card"><div className="flex justify-between mb-1"><h2 className="font-medium">News on my holdings</h2><Link href="/news" className="text-sm text-accent">All news →</Link></div><NewsList items={myNews} /></div>
       </div>
     </div>
   );

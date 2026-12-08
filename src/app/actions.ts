@@ -2,11 +2,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import Papa from "papaparse";
 import { getDb, schema } from "@/db";
 import { requireAuth, hashPw, COOKIE } from "@/lib/auth";
-import { listSymbols, dailyBars, NGX } from "@/lib/eodhd";
+import { listSymbols, NGX } from "@/lib/eodhd";
+import { syncPricesCore } from "@/lib/prices";
+import { refreshNews } from "@/lib/news/ingest";
+import { sendPendingAlerts } from "@/lib/alerts";
 
 export type ActionResult = { ok: boolean; message: string };
 
@@ -35,31 +38,17 @@ export async function importNgxCompanies(): Promise<ActionResult> {
 /** Update prices only for stocks we hold or watch, to stay inside the free 20 calls/day. */
 export async function syncPrices(): Promise<ActionResult> {
   await requireAuth();
-  if (!process.env.EODHD_API_KEY) return { ok: false, message: "Add your free EODHD key first (EODHD_API_KEY)." };
-  const db = await getDb();
-  const held = await db.selectDistinct({ id: schema.transactions.companyId }).from(schema.transactions);
-  const watched = await db.selectDistinct({ id: schema.watchlist.companyId }).from(schema.watchlist);
-  const ids = [...new Set([...held, ...watched].map((r) => r.id))];
-  if (!ids.length) return { ok: false, message: "Add a holding or a watchlist stock first." };
-  const cos = await db.select().from(schema.companies).where(inArray(schema.companies.id, ids));
-  const limit = Number(process.env.PRICE_SYNC_MAX ?? 15);
-  const from = new Date(Date.now() - 370 * 864e5).toISOString().slice(0, 10);
-  let bars = 0; const failed: string[] = [];
-  for (const c of cos.slice(0, limit)) {
-    try {
-      const data = await dailyBars(c.ticker, c.exchange, from);
-      for (const b of data) {
-        await db.insert(schema.prices).values({
-          companyId: c.id, day: b.date, open: String(b.open), high: String(b.high), low: String(b.low),
-          close: String(b.close), volume: String(b.volume), source: "EODHD (aggregated)",
-        }).onConflictDoUpdate({ target: [schema.prices.companyId, schema.prices.day], set: { close: String(b.close), volume: String(b.volume) } });
-        bars++;
-      }
-    } catch { failed.push(c.ticker); }
-  }
+  const r = await syncPricesCore();
   revalidatePath("/", "layout");
-  const skipped = cos.length > limit ? ` ${cos.length - limit} skipped to stay within the free daily limit.` : "";
-  return { ok: failed.length === 0, message: `Saved ${bars} daily prices for ${cos.length - failed.length} stocks.${failed.length ? ` Failed: ${failed.join(", ")}.` : ""}${skipped}` };
+  return r;
+}
+
+export async function refreshNewsAction(): Promise<ActionResult> {
+  await requireAuth();
+  const r = await refreshNews();
+  const t = await sendPendingAlerts();
+  revalidatePath("/", "layout");
+  return { ok: r.errors.length === 0, message: `Added ${r.added} market stories, ${r.tagged} company links.${t.sent ? ` Sent ${t.sent} Telegram alerts.` : ""}${r.errors.length ? ` Problems: ${r.errors.join("; ")}` : ""}` };
 }
 
 async function companyByTicker(ticker: string) {

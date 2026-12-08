@@ -6,6 +6,8 @@ import { getDb, schema } from "@/db";
 import { getHoldings } from "@/lib/portfolio";
 import { money, pct, n } from "@/lib/num";
 import { Sparkline } from "@/components/Sparkline";
+import { NewsList } from "@/components/NewsList";
+import { latestNews } from "@/lib/news/query";
 
 export default async function Company({ params }: PageProps<"/companies/[ticker]">) {
   await connection();
@@ -39,7 +41,8 @@ export default async function Company({ params }: PageProps<"/companies/[ticker]
         <div className="card text-sm">You hold <span className="num">{mine.shares.toLocaleString()}</span> shares at an average of <span className="num">{money(mine.avgCost)}</span>
           {mine.unrealised != null && <> — unrealised <span className={mine.unrealised >= 0 ? "text-up" : "text-down"}>{money(mine.unrealised)} ({pct(mine.unrealisedPct)})</span></>}.</div>
       )}
-      <div className="card text-sm text-muted">Coming next: company connections map, linked news and filings, financial ratios (P/E, P/B, ROE) with plain-language explanations.</div>
+      <div className="card"><h2 className="font-medium mb-1">News linked to {c.ticker}</h2><NewsList items={await latestNews({ companyIds: [c.id], limit: 15 })} /></div>
+      <div className="card text-sm text-muted">Coming next: company connections map, NGX filings, financial ratios (P/E, P/B, ROE) with plain-language explanations.</div>
       <Link href={`/assistant?q=${encodeURIComponent(`Explain ${c.name} (${c.ticker}) to me simply: what it does and what I should check before investing.`)}`} className="btn inline-block">Ask MktLens about {c.ticker}</Link>
     </div>
   );
