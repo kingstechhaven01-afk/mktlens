@@ -4,7 +4,7 @@ import { GLOSSARY } from "@/lib/glossary";
 export default function Learn() {
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Learn the words</h1>
+      <h1 className="page-title">Learn the words</h1>
       <p className="text-sm text-muted">Each term is explained twice: once very simply, then properly. Want more? <Link href="/assistant" className="text-accent">Ask MktLens</Link>.</p>
       <div className="grid md:grid-cols-2 gap-3">
         {GLOSSARY.map((g) => (

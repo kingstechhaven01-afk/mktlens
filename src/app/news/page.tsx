@@ -13,7 +13,7 @@ export default async function News({ searchParams }: PageProps<"/news">) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">News</h1>
+        <h1 className="page-title">News</h1>
         <ActionButton action={refreshNewsAction} label="Refresh news" />
       </div>
       <div className="flex flex-wrap gap-2 text-sm">

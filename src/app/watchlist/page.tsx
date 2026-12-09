@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { companyPath } from "@/lib/companies";
 import { connection } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -18,18 +19,18 @@ export default async function Watchlist() {
   }));
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Watchlist</h1>
+      <h1 className="page-title">Watchlist</h1>
       <ActionForm action={addWatch} submit="Watch" className="card">
         <div className="grid md:grid-cols-3 gap-2">
-          <input name="ticker" placeholder="Ticker e.g. ZENITHBANK" className="input" required />
+          <input name="ticker" placeholder="Ticker e.g. ZENITHBANK or NVDA.US" className="input" required />
           <input name="reason" placeholder="Why are you watching it?" className="input md:col-span-2" />
         </div>
       </ActionForm>
       <div className="card overflow-x-auto">
-        <table className="grid"><thead><tr><th>Stock</th><th>Last close</th><th>Day change</th><th>Why</th><th></th></tr></thead>
+        <table className="tbl"><thead><tr><th>Stock</th><th>Last close</th><th>Day change</th><th>Why</th><th></th></tr></thead>
           <tbody>{withPrices.map(({ w, c, last, chg }) => (
             <tr key={w.id}>
-              <td><Link href={`/companies/${c.ticker}`} className="text-accent">{c.ticker}</Link> <span className="text-muted">{c.name}</span></td>
+              <td><Link href={companyPath(c)} className="text-accent">{c.ticker}</Link> <span className="text-muted">{c.name}</span></td>
               <td className="num">{last ? <>{money(n(last.close), c.currency)} <span className="text-xs text-muted">{last.day}</span></> : "—"}</td>
               <td className={`num ${(chg ?? 0) >= 0 ? "text-up" : "text-down"}`}>{pct(chg)}</td>
               <td className="text-sm text-muted">{w.reason}</td>

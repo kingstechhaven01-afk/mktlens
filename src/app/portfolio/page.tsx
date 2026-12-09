@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { companyPath } from "@/lib/companies";
 import { connection } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -22,13 +23,13 @@ export default async function Portfolio() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Portfolio</h1>
+      <h1 className="page-title">Portfolio</h1>
       <div className="card overflow-x-auto">
-        <table className="grid">
+        <table className="tbl">
           <thead><tr><th>Stock</th><th>Shares</th><th>Avg cost</th><th>Last close</th><th>Value</th><th>Unrealised</th><th>Realised</th><th>Dividends</th><th>Weight</th></tr></thead>
           <tbody>{holdings.map((h) => (
             <tr key={h.companyId}>
-              <td><Link href={`/companies/${h.ticker}`} className="text-accent">{h.ticker}</Link></td>
+              <td><Link href={companyPath(h)} className="text-accent">{h.ticker}</Link></td>
               <td className="num">{h.shares.toLocaleString()}</td>
               <td className="num">{money(h.avgCost, h.currency)}</td>
               <td className="num">{h.lastClose != null ? <>{money(h.lastClose, h.currency)} <span className="text-muted text-xs">{h.lastDay}</span></> : "—"}</td>
@@ -48,7 +49,7 @@ export default async function Portfolio() {
         <ActionForm action={addTransaction} submit="Save" className="card space-y-2">
           <h2 className="font-medium">Add a buy, sell or dividend</h2>
           <div className="grid grid-cols-2 gap-2">
-            <input name="ticker" placeholder="Ticker e.g. MTNN" className="input" required />
+            <input name="ticker" placeholder="Ticker e.g. MTNN or AAPL.US" className="input" required />
             <select name="kind" className="input"><option value="buy">Buy</option><option value="sell">Sell</option><option value="dividend">Dividend</option></select>
             <input name="day" type="date" className="input" required />
             <input name="quantity" type="number" step="any" placeholder="Shares" className="input" />
@@ -68,7 +69,7 @@ export default async function Portfolio() {
 
       <div className="card overflow-x-auto">
         <h2 className="font-medium mb-2">Transactions</h2>
-        <table className="grid"><thead><tr><th>Date</th><th>Stock</th><th>Type</th><th>Shares</th><th>Price</th><th>Fees</th><th>Broker</th><th></th></tr></thead>
+        <table className="tbl"><thead><tr><th>Date</th><th>Stock</th><th>Type</th><th>Shares</th><th>Price</th><th>Fees</th><th>Broker</th><th></th></tr></thead>
           <tbody>{txs.map(({ t, ticker }) => (
             <tr key={t.id}><td>{t.day}</td><td>{ticker}</td><td>{t.kind}</td><td className="num">{n(t.quantity).toLocaleString()}</td>
               <td className="num">{money(n(t.price))}</td><td className="num">{money(n(t.fees))}</td><td>{t.broker ?? ""}</td>

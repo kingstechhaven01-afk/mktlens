@@ -9,3 +9,8 @@ export function pct(v: number | null) {
   if (v == null || !Number.isFinite(v)) return "—";
   return `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
 }
+
+/** ISO date (YYYY-MM-DD) for `days` ago. */
+export const isoDaysAgo = (days: number) => new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+/** How many days old a YYYY-MM-DD date is. */
+export const ageDays = (day: string) => (Date.now() - new Date(day).getTime()) / 864e5;

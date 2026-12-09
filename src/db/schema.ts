@@ -9,6 +9,8 @@ export const companies = pgTable("companies", {
   exchange: text("exchange").notNull(),       // XNSA (NGX) or US
   name: text("name").notNull(),
   sector: text("sector"),
+  cik: integer("cik"),                        // SEC id for US companies (used for EDGAR filings)
+  kind: text("kind"),                         // Common Stock | ETF | Preferred Stock ...
   currency: text("currency").notNull().default("NGN"),
   source: text("source").notNull(),           // where the listing came from
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

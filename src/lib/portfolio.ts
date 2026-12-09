@@ -4,7 +4,7 @@ import { getDb, schema } from "@/db";
 import { n } from "./num";
 
 export type Holding = {
-  companyId: number; ticker: string; name: string; sector: string | null; currency: string;
+  companyId: number; ticker: string; exchange: string; name: string; sector: string | null; currency: string;
   shares: number; avgCost: number; invested: number; realised: number; dividends: number;
   lastClose: number | null; lastDay: string | null; marketValue: number | null;
   unrealised: number | null; unrealisedPct: number | null;
@@ -23,7 +23,7 @@ export async function getHoldings(owner = "me"): Promise<Holding[]> {
   const map = new Map<number, Holding>();
   for (const { t, c } of txs) {
     const h = map.get(c.id) ?? {
-      companyId: c.id, ticker: c.ticker, name: c.name, sector: c.sector, currency: c.currency,
+      companyId: c.id, ticker: c.ticker, exchange: c.exchange, name: c.name, sector: c.sector, currency: c.currency,
       shares: 0, avgCost: 0, invested: 0, realised: 0, dividends: 0,
       lastClose: null, lastDay: null, marketValue: null, unrealised: null, unrealisedPct: null,
     };
