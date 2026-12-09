@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SideNav, MobileNav } from "@/components/Nav";
 import { Tape } from "@/components/Tape";
+import { AssistantDock } from "@/components/assistant/AssistantDock";
 import "./globals.css";
 
 const sans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <main className="w-full max-w-7xl mx-auto px-4 py-5 flex-1">
             <Suspense fallback={<p className="text-muted text-sm">Loading…</p>}>{children}</Suspense>
           </main>
+          <Suspense><AssistantDock /></Suspense>
           <footer className="lg:hidden px-4 py-4 text-xs text-muted">Research support only, not financial advice.</footer>
         </div>
       </body>

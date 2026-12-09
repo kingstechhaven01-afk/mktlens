@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, inArray } from "drizzle-orm";
+import { and, asc, gte, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { n } from "./num";
 
@@ -64,20 +64,22 @@ export function scoreSeries(closes: number[], volumes: number[]): { score: numbe
   return { score, drivers: drivers.map((d) => ({ ...d, score: Math.round(d.score) })) };
 }
 
-/** Score every company we hold prices for (or just the given ones). */
+/** Score every company we hold prices for (or just the given ones). Two queries in total. */
 export async function scoreCompanies(companyIds?: number[]): Promise<ScoreRow[]> {
+  if (companyIds && !companyIds.length) return [];
   const db = await getDb();
-  const cos = await (companyIds ? db.select().from(schema.companies).where(inArray(schema.companies.id, companyIds.length ? companyIds : [-1]))
-    : db.select().from(schema.companies));
-  if (!cos.length) return [];
   const since = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
+  const conds = [gte(schema.prices.day, since)];
+  if (companyIds) conds.push(inArray(schema.prices.companyId, companyIds));
   const rows = await db.select({ c: schema.prices.companyId, day: schema.prices.day, close: schema.prices.close, vol: schema.prices.volume })
-    .from(schema.prices).where(inArray(schema.prices.companyId, cos.map((c) => c.id))).orderBy(asc(schema.prices.day));
+    .from(schema.prices).where(and(...conds)).orderBy(asc(schema.prices.companyId), asc(schema.prices.day));
+  if (!rows.length) return [];
   const by = new Map<number, typeof rows>();
-  for (const r of rows) if (r.day >= since) (by.get(r.c) ?? by.set(r.c, []).get(r.c)!).push(r);
+  for (const r of rows) (by.get(r.c) ?? by.set(r.c, []).get(r.c)!).push(r);
+  const cos = await db.select().from(schema.companies).where(inArray(schema.companies.id, [...by.keys()]));
   const out: ScoreRow[] = [];
   for (const c of cos) {
-    const p = by.get(c.id); if (!p?.length) continue;
+    const p = by.get(c.id)!;
     const closes = p.map((r) => n(r.close)), vols = p.map((r) => n(r.vol));
     const s = scoreSeries(closes, vols); if (!s) continue;
     const prev = closes.at(-2);
@@ -96,11 +98,12 @@ export async function lastMoves(companyIds: number[]) {
   const db = await getDb();
   const cos = await db.select().from(schema.companies).where(inArray(schema.companies.id, companyIds));
   const since = new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10);
-  const rows = await db.select().from(schema.prices).where(inArray(schema.prices.companyId, companyIds)).orderBy(asc(schema.prices.day));
+  const rows = await db.select({ companyId: schema.prices.companyId, day: schema.prices.day, close: schema.prices.close }).from(schema.prices)
+    .where(and(inArray(schema.prices.companyId, companyIds), gte(schema.prices.day, since))).orderBy(asc(schema.prices.day));
   return cos.flatMap((c) => {
-    const p = rows.filter((r) => r.companyId === c.id && r.day >= since);
+    const p = rows.filter((r) => r.companyId === c.id);
     if (!p.length) return [];
     const last = n(p.at(-1)!.close), prev = p.length > 1 ? n(p.at(-2)!.close) : null;
-    return [{ ticker: c.ticker, exchange: c.exchange, last, chg: prev ? (last / prev - 1) * 100 : null }];
+    return [{ ticker: c.ticker, exchange: c.exchange, day: p.at(-1)!.day, last, chg: prev ? (last / prev - 1) * 100 : null }];
   });
 }

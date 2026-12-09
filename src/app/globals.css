@@ -55,3 +55,23 @@ table.tbl tbody tr:hover { background: var(--panel2); }
 .tape { animation: tape 60s linear infinite; }
 .tape:hover { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .tape { animation: none; } }
+
+/* Assistant HUD */
+:root { --hud: #22d3ee; }
+@theme inline { --color-hud: var(--hud); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spinr { to { transform: rotate(-360deg); } }
+@keyframes pulse-glow { 0%,100% { opacity: .55; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.05); } }
+.orb { position: relative; display: grid; place-items: center; }
+.orb .ring { position: absolute; inset: 0; border-radius: 9999px; border: 1px solid color-mix(in srgb, var(--hud) 55%, transparent); }
+.orb .r1 { border-style: dashed; animation: spin 18s linear infinite; }
+.orb .r2 { inset: 12%; border-top-color: var(--hud); border-right-color: transparent; animation: spinr 6s linear infinite; }
+.orb .r3 { inset: 26%; border-left-color: var(--hud); border-bottom-color: transparent; animation: spin 3.5s linear infinite; }
+.orb .core { width: 34%; height: 34%; border-radius: 9999px; background: radial-gradient(circle, #e0fbff 0%, var(--hud) 45%, transparent 72%); box-shadow: 0 0 24px var(--hud), 0 0 60px color-mix(in srgb, var(--hud) 40%, transparent); animation: pulse-glow 3s ease-in-out infinite; }
+.orb[data-state="listening"] .core { animation-duration: .8s; }
+.orb[data-state="thinking"] .r2, .orb[data-state="thinking"] .r3 { animation-duration: 1.2s; }
+.orb[data-state="speaking"] .core { animation-duration: .45s; }
+.hud-panel { background: linear-gradient(180deg, color-mix(in srgb, var(--hud) 6%, var(--panel)) 0%, var(--panel) 40%); border: 1px solid color-mix(in srgb, var(--hud) 30%, var(--line)); box-shadow: 0 0 0 1px #000, 0 20px 60px -20px color-mix(in srgb, var(--hud) 25%, transparent); }
+.hud-grid { background-image: linear-gradient(color-mix(in srgb, var(--hud) 7%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--hud) 7%, transparent) 1px, transparent 1px); background-size: 24px 24px; }
+.hud-label { font-family: var(--font-mono), monospace; font-size: .65rem; letter-spacing: .18em; text-transform: uppercase; color: var(--hud); }
+@media (prefers-reduced-motion: reduce) { .orb .ring, .orb .core { animation: none; } }

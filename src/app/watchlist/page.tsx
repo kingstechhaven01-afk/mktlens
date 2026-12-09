@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { companyPath } from "@/lib/companies";
 import { connection } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import { lastMoves } from "@/lib/score";
 import { getDb, schema } from "@/db";
 import { money, pct, n } from "@/lib/num";
 import { ActionForm } from "@/components/ActionForm";
@@ -12,11 +13,11 @@ export default async function Watchlist() {
   const db = await getDb();
   const rows = await db.select({ w: schema.watchlist, c: schema.companies }).from(schema.watchlist)
     .innerJoin(schema.companies, eq(schema.watchlist.companyId, schema.companies.id));
-  const withPrices = await Promise.all(rows.map(async (r) => {
-    const p = await db.select().from(schema.prices).where(eq(schema.prices.companyId, r.c.id)).orderBy(desc(schema.prices.day)).limit(2);
-    const chg = p.length === 2 ? ((n(p[0].close) - n(p[1].close)) / n(p[1].close)) * 100 : null;
-    return { ...r, last: p[0], chg };
-  }));
+  const moves = await lastMoves(rows.map((r) => r.c.id));
+  const withPrices = rows.map((r) => {
+    const m = moves.find((x) => x.ticker === r.c.ticker && x.exchange === r.c.exchange);
+    return { ...r, last: m ? { close: m.last, day: m.day } : undefined, chg: m?.chg ?? null };
+  });
   return (
     <div className="space-y-6">
       <h1 className="page-title">Watchlist</h1>

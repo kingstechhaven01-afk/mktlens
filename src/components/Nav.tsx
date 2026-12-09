@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 export const NAV: { group: string; items: [string, string, string][] }[] = [
   { group: "Board", items: [["/", "Market board", "▦"], ["/scanner", "Scanner", "≡"], ["/news", "News", "◉"]] },
   { group: "My money", items: [["/portfolio", "Portfolio", "◧"], ["/watchlist", "Watchlist", "☆"]] },
-  { group: "Research", items: [["/companies", "Companies", "▤"], ["/assistant", "Ask MktLens", "✦"], ["/learn", "Learn", "?"]] },
+  { group: "Research", items: [["/companies", "Companies", "▤"], ["/assistant", "Assistant", "◎"], ["/learn", "Learn", "?"]] },
   { group: "Tools", items: [["/tools", "Calculators", "∑"]] },
 ];
 

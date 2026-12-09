@@ -1,12 +1,13 @@
-import { Suspense } from "react";
-import { Chat } from "./Chat";
+import { connection } from "next/server";
+import { AssistantCore } from "@/components/assistant/AssistantCore";
 
-export default function Assistant() {
+export default async function Assistant({ searchParams }: PageProps<"/assistant">) {
+  await connection();
+  const q = String((await searchParams).q ?? "");
   return (
-    <div className="space-y-4">
-      <h1 className="page-title">Ask MktLens</h1>
-      <p className="text-sm text-muted">Ask anything in plain words: “What is P/E, like I’m five?”, “Big cap vs small cap?”, “Dig into why a stock fell this week.” Answers show their sources and dates.</p>
-      <Suspense><Chat /></Suspense>
+    <div className="max-w-3xl mx-auto space-y-3">
+      <AssistantCore initial={q} />
+      <p className="text-xs text-muted text-center">Talk or type. Answers use your MktLens data and cite web sources with dates. Not financial advice. Press Ctrl+J on any page to call the assistant.</p>
     </div>
   );
 }

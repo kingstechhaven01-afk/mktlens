@@ -9,7 +9,8 @@ type Msg = { role: "user" | "assistant"; content: string };
 export async function POST(req: Request) {
   if (!(await isAuthed())) return new Response("Not signed in", { status: 401 });
   if (!process.env.ANTHROPIC_API_KEY) return new Response("The AI assistant needs ANTHROPIC_API_KEY to be set.", { status: 503 });
-  const body = (await req.json()) as { messages?: Msg[] };
+  const body = (await req.json()) as { messages?: Msg[]; page?: string };
+  const page = typeof body.page === "string" ? body.page.slice(0, 200) : undefined;
   const messages = (body.messages ?? [])
     .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
     .slice(-20);
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
     output_config: { effort: "low" },
     system: [
       { type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } },
-      { type: "text", text: await userContext() },
+      { type: "text", text: await userContext(page).catch((e) => { console.error("assistant context", e); return "MktLens data could not be loaded right now."; }) },
     ],
     tools: webSearch ? [{ type: "web_search_20260318", name: "web_search", max_uses: 4 }] : undefined,
     messages,

@@ -1,5 +1,5 @@
 import "server-only";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { n } from "./num";
 
@@ -43,10 +43,13 @@ export async function getHoldings(owner = "me"): Promise<Holding[]> {
   }
 
   const out = [...map.values()];
+  // Latest close for every holding in one query.
+  const latest = out.length ? await db.selectDistinctOn([schema.prices.companyId], { companyId: schema.prices.companyId, day: schema.prices.day, close: schema.prices.close })
+    .from(schema.prices).where(inArray(schema.prices.companyId, out.map((h) => h.companyId)))
+    .orderBy(schema.prices.companyId, desc(schema.prices.day)) : [];
   for (const h of out) {
     h.invested = h.shares * h.avgCost;
-    const [last] = await db.select().from(schema.prices)
-      .where(eq(schema.prices.companyId, h.companyId)).orderBy(desc(schema.prices.day)).limit(1);
+    const last = latest.find((l) => l.companyId === h.companyId);
     if (last) {
       h.lastClose = n(last.close);
       h.lastDay = last.day;
