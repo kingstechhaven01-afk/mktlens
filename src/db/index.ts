@@ -18,6 +18,7 @@ async function init() {
     await migrate(db, { migrationsFolder });
     return db as unknown as ReturnType<typeof import("drizzle-orm/pglite").drizzle<typeof schema>>;
   }
+  if (process.env.VERCEL) throw new Error("DATABASE_URL is not set in the Vercel project settings.");
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
@@ -30,7 +31,7 @@ async function init() {
 }
 
 export function getDb() {
-  if (!dbPromise) dbPromise = init();
+  if (!dbPromise) dbPromise = init().catch((e) => { dbPromise = null; throw e; }); // retry on next request
   return dbPromise;
 }
 

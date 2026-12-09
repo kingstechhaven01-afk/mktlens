@@ -11,4 +11,4 @@ export async function proxy(request: NextRequest) {
   return NextResponse.redirect(new URL("/login", request.url));
 }
 
-export const config = { matcher: ["/((?!login|_next|favicon.ico|manifest.webmanifest|api/cron).*)"] };
+export const config = { matcher: ["/((?!login|_next|favicon.ico|manifest.webmanifest|api/cron|api/health).*)"] };
