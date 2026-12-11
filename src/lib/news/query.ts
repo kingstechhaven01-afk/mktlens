@@ -3,7 +3,7 @@ import { desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { NewsRow } from "@/components/NewsList";
 
-export async function latestNews(opts: { companyIds?: number[]; theme?: string; limit?: number } = {}): Promise<NewsRow[]> {
+export async function latestNews(opts: { companyIds?: number[]; theme?: string; q?: string; limit?: number } = {}): Promise<NewsRow[]> {
   const db = await getDb();
   let ids: number[] | undefined;
   if (opts.companyIds) {
@@ -14,6 +14,7 @@ export async function latestNews(opts: { companyIds?: number[]; theme?: string; 
   }
   const conds = [];
   if (ids) conds.push(inArray(schema.newsItems.id, ids));
+  if (opts.q) conds.push(sql`(${schema.newsItems.title} ilike ${"%" + opts.q + "%"} or ${schema.newsItems.summary} ilike ${"%" + opts.q + "%"})`);
   if (opts.theme) conds.push(sql`${schema.newsItems.themes} ilike ${"%" + opts.theme + "%"}`);
   const rows = await db.select().from(schema.newsItems)
     .where(conds.length ? sql.join(conds, sql` and `) : undefined)

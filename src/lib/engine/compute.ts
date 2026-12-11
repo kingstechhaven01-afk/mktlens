@@ -250,3 +250,34 @@ export function headlineTone(t: string): number {
   const pos = /(profit|growth|grow|rise|rises|rose|surge|gain|gains|record|dividend|bonus|expand|expansion|upgrade|approval|approves|wins|award|beat|strong|rally|jumps?)/.test(x);
   return pos && !neg ? 1 : neg && !pos ? -1 : 0;
 }
+
+/** Relative volume: last day's volume against the average of the 20 days before it. */
+export function relVolume(s: Series): number | null {
+  const v = s.vol; if (v.length < 21) return null;
+  const prev = v.slice(-21, -1), avg = prev.reduce((a, b) => a + b, 0) / prev.length;
+  return avg > 0 ? Math.round((v.at(-1)! / avg) * 10) / 10 : null;
+}
+
+export type StudyCell = { n: number; pre: number | null; d1: number | null; d5: number | null; d20: number | null; up5: number | null };
+/** What a stock usually did around an NGX filing: 5 days before, then 1, 5 and 20 trading days after, by category and tone. */
+export function filingStudy(series: Map<number, Series>, filings: { c: number; category: string; tone: string; day: string }[]) {
+  const acc = new Map<string, { pre: number[]; d1: number[]; d5: number[]; d20: number[] }>();
+  for (const f of filings) {
+    const s = series.get(f.c); if (!s || s.days.length < 30) continue;
+    const i = s.days.findIndex((d) => d >= f.day); // first trading day on/after the filing
+    if (i < 6) continue;
+    const base = s.close[i - 1]; if (!(base > 0)) continue;
+    const r = (j: number) => (j < s.close.length ? (s.close[j] / base - 1) * 100 : null);
+    const pre = s.close[i - 6] > 0 ? (base / s.close[i - 6] - 1) * 100 : null;
+    for (const k of [`${f.category}|${f.tone}`, `${f.category}|all`]) {
+      const a = acc.get(k) ?? acc.set(k, { pre: [], d1: [], d5: [], d20: [] }).get(k)!;
+      if (pre != null) a.pre.push(pre);
+      const x1 = r(i), x5 = r(i + 4), x20 = r(i + 19);
+      if (x1 != null) a.d1.push(x1); if (x5 != null) a.d5.push(x5); if (x20 != null) a.d20.push(x20);
+    }
+  }
+  const avg = (v: number[]) => (v.length >= 3 ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 100) / 100 : null);
+  const out: Record<string, StudyCell> = {};
+  for (const [k, a] of acc) out[k] = { n: a.d1.length, pre: avg(a.pre), d1: avg(a.d1), d5: avg(a.d5), d20: avg(a.d20), up5: a.d5.length >= 3 ? Math.round((a.d5.filter((x) => x > 0).length / a.d5.length) * 100) : null };
+  return out;
+}

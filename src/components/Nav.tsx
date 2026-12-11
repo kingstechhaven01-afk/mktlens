@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export const NAV: { group: string; items: [string, string, string][] }[] = [
-  { group: "Board", items: [["/", "Overview", "▦"], ["/scanner", "Trade scanner", "≡"], ["/market", "Market map", "▩"]] },
+  { group: "Board", items: [["/", "Overview", "▦"], ["/scanner", "Trade scanner", "≡"], ["/market", "Market map", "▩"], ["/signals", "Early signals", "⚑"]] },
   { group: "Stocks", items: [["/stocks", "All stocks", "▤"], ["/connections", "Connections", "⟡"], ["/watchlist", "Watchlist", "☆"]] },
   { group: "Information", items: [["/news", "News & policy", "◉"], ["/filings", "NGX filings", "▣"], ["/calendar", "Calendar", "◷"]] },
   { group: "Macro", items: [["/rates", "CBN rates", "%"], ["/macro", "Oil & naira", "◈"]] },

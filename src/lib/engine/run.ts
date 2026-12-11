@@ -8,7 +8,7 @@ import { refreshNews } from "../news/ingest";
 import { queueAlert, sendPendingAlerts } from "../alerts";
 import { n } from "../num";
 import {
-  stockStats, marketIndex, buildLinks, scoreStock, seasonality, headlineTone, seriesReturns, label, ret,
+  stockStats, marketIndex, buildLinks, scoreStock, seasonality, headlineTone, seriesReturns, label, ret, relVolume, filingStudy,
   type StockIn, type Stats, type Links,
 } from "./compute";
 
@@ -248,7 +248,7 @@ export async function compute(db: Db) {
       id: s.id, t: s.ticker, n: s.name, sec: s.sector, last: s.last, day: s.lastDay, d1: s.d1, w1: s.w1, m1: s.m1, m3: s.m3, y1: s.y1,
       v20: Math.round(s.value20), hi: s.atHigh, lo: s.atLow, bars: s.bars, score: sc?.score ?? null, cov: sc?.coverage ?? null,
       dr: sc ? (sc.drivers as { key: string; reading: number | null }[]).map((d) => d.reading) : null,
-      spark: byId.get(s.id)!.s.close.slice(-40),
+      spark: byId.get(s.id)!.s.close.slice(-40), rv: relVolume(byId.get(s.id)!.s),
     };
   });
 
@@ -265,6 +265,12 @@ export async function compute(db: Db) {
   const put = (key: string, value: unknown) => db.insert(schema.kv).values({ key, value }).onConflictDoUpdate({ target: schema.kv.key, set: { value, updatedAt: new Date() } });
   await put("board", board);
   await put("links", linkOut);
+
+  // Filing study: how prices behaved around each kind of NGX filing over the last 2 years.
+  const fl = await db.select({ c: schema.disclosures.companyId, category: schema.disclosures.category, tone: schema.disclosures.tone, at: schema.disclosures.publishedAt })
+    .from(schema.disclosures).where(gte(schema.disclosures.publishedAt, new Date(since)));
+  const study = filingStudy(new Map(stocks.map((x) => [x.id, x.s])), fl.filter((f) => f.c != null).map((f) => ({ c: f.c!, category: f.category, tone: f.tone, day: f.at.toISOString().slice(0, 10) })));
+  await put("study", { computedAt: new Date().toISOString(), filings: fl.length, cells: study });
   return { count: scored.length, message: `Scored ${scored.length} stocks for ${scoreDay}; ${stats.size} with prices.` };
 }
 

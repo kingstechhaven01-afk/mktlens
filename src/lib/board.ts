@@ -5,7 +5,7 @@ import type { Links, Driver } from "./engine/compute";
 
 export type Row = {
   id: number; t: string; n: string; sec: string | null; last: number; day: string; d1: number | null; w1: number | null; m1: number | null; m3: number | null; y1: number | null;
-  v20: number; hi: boolean; lo: boolean; bars: number; score: number | null; cov: number | null; dr: (number | null)[] | null; spark: number[];
+  v20: number; hi: boolean; lo: boolean; bars: number; score: number | null; cov: number | null; dr: (number | null)[] | null; spark: number[]; rv?: number | null;
 };
 export type Board = {
   asOf: string; computedAt: string; rows: Row[]; market: { days: string[]; level: number[] }; market1m: number | null; market3m: number | null;
@@ -46,3 +46,9 @@ export async function companiesById(ids: number[]) {
   return new Map((await db.select().from(schema.companies).where(inArray(schema.companies.id, ids))).map((c) => [c.id, c]));
 }
 export const labelOf = (s: number | null) => (s == null ? null : s >= 60 ? "Bullish" : s <= 40 ? "Bearish" : "Neutral");
+export type Study = { computedAt: string; filings: number; cells: Record<string, import("./engine/compute").StudyCell> };
+export async function getStudy(): Promise<Study | null> {
+  const db = await getDb();
+  const [r] = await db.select().from(schema.kv).where(eq(schema.kv.key, "study"));
+  return (r?.value as Study) ?? null;
+}

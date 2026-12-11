@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SideNav, MobileNav } from "@/components/Nav";
 import { Tape } from "@/components/Tape";
+import { SearchBox } from "@/components/SearchBox";
 import "./globals.css";
 
 const sans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -38,9 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <header className="sticky top-0 z-10 bg-bg/90 backdrop-blur border-b border-line">
             <div className="flex items-center gap-3 px-4 py-2">
               <div className="lg:hidden"><Logo /></div>
-              <form action="/stocks" className="flex-1 max-w-md ml-auto lg:ml-0">
-                <input name="q" placeholder="Search any NGX stock: MTNN, Dangote, Zenith…" className="input py-1.5" aria-label="Search companies" />
-              </form>
+              <SearchBox />
               <span className="hidden md:inline text-[0.7rem] text-muted num">Nigerian Exchange · end of day</span>
             </div>
             <Suspense><MobileNav /></Suspense>
