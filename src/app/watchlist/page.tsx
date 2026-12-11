@@ -28,7 +28,7 @@ export default async function Watchlist() {
           <tbody>{w.map(({ w: x, t, n }) => { const r = row.get(x.companyId); return (
             <tr key={x.id}><td><Tick t={t} /><div className="text-xs text-muted">{n}</div></td><td className="num text-right">{naira(r?.last)}</td><td className={`num text-right ${tone(r?.d1)}`}>{pct(r?.d1)}</td><td className={`num text-right ${tone(r?.m1)}`}>{pct(r?.m1)}</td>
               <td><Score s={r?.score} /></td><td className="text-xs text-muted">{x.reason}</td>
-              <td className="whitespace-nowrap"><Link href={`/connections?t=${t}`} className="text-xs text-accent mr-3">Connections</Link><form action={removeWatch} className="inline"><input type="hidden" name="companyId" value={x.companyId} /><button className="text-xs text-down">Remove</button></form></td></tr>); })}</tbody></table>
+              <td className="whitespace-nowrap"><Link prefetch={false} href={`/connections?t=${t}`} className="text-xs text-accent mr-3">Connections</Link><form action={removeWatch} className="inline"><input type="hidden" name="companyId" value={x.companyId} /><button className="text-xs text-down">Remove</button></form></td></tr>); })}</tbody></table>
         {!w.length && <p className="p-4 text-sm text-muted">Nothing on your watchlist yet.</p>}
       </div>
       <Panel title="Alerts on my watchlist">

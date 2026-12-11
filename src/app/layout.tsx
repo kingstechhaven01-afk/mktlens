@@ -18,7 +18,7 @@ export const viewport: Viewport = { themeColor: "#050608" };
 
 function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+    <Link prefetch={false} href="/" className="flex items-center gap-2 font-semibold tracking-tight">
       <span className="grid place-items-center w-6 h-6 rounded bg-accent text-black text-xs font-bold">ML</span>
       <span>Mkt<span className="text-accent">Lens</span></span>
     </Link>

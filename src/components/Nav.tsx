@@ -20,7 +20,7 @@ export function SideNav() {
         <div key={g.group}>
           <div className="px-3 mb-1 text-[0.65rem] uppercase tracking-widest text-muted/70">{g.group}</div>
           {g.items.map(([href, label, icon]) => (
-            <Link key={href} href={href}
+            <Link prefetch={false} key={href} href={href}
               className={`flex items-center gap-2.5 px-3 py-1.5 rounded border-l-2 ${active(path, href) ? "border-accent bg-panel2 text-fg" : "border-transparent text-muted hover:text-fg hover:bg-panel2"}`}>
               <span className="w-4 text-center text-xs opacity-80" aria-hidden>{icon}</span>{label}
             </Link>
@@ -36,7 +36,7 @@ export function MobileNav() {
   return (
     <nav className="flex gap-1 overflow-x-auto text-xs px-3 pb-2 lg:hidden">
       {NAV.flatMap((g) => g.items).map(([href, label]) => (
-        <Link key={href} href={href} className={`whitespace-nowrap px-2.5 py-1 rounded border ${active(path, href) ? "border-accent text-fg" : "border-line text-muted"}`}>{label}</Link>
+        <Link prefetch={false} key={href} href={href} className={`whitespace-nowrap px-2.5 py-1 rounded border ${active(path, href) ? "border-accent text-fg" : "border-line text-muted"}`}>{label}</Link>
       ))}
     </nav>
   );

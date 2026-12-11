@@ -13,7 +13,7 @@ export function FilingList({ items, hideTicker }: { items: F[]; hideTicker?: boo
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="chip text-up border-up/50">Official · NGX</span>
             <span className={`chip ${T[f.tone]}`}>{CAT[f.category] ?? f.type}</span>
-            {!hideTicker && f.symbol && <Link href={`/stocks/${f.symbol}`} className="text-accent font-semibold">{f.symbol}</Link>}
+            {!hideTicker && f.symbol && <Link prefetch={false} href={`/stocks/${f.symbol}`} className="text-accent font-semibold">{f.symbol}</Link>}
             <span className="text-muted">{f.publishedAt.toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" })}</span>
           </div>
           <a href={f.url} target="_blank" rel="noopener noreferrer" className="text-sm hover:text-accent">{f.title || f.companyName}</a>

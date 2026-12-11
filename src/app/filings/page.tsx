@@ -26,7 +26,7 @@ export default async function Filings({ searchParams }: PageProps<"/filings">) {
   return (
     <div className="space-y-4">
       <PageHead title={c ? `NGX filings · ${c.ticker}` : "NGX filings"} sub="Official company disclosures straight from the Nigerian Exchange: results, dividends, director dealings, board meetings and more. These are what move prices first." />
-      <div className="flex flex-wrap gap-2 text-xs">{CATS.map(([k, l]) => <Link key={k} href={link(k)} className={`btn-ghost ${cat === k ? "!border-accent text-accent" : ""}`}>{l}</Link>)}{c && <Link href={`/filings?cat=${cat}`} className="btn-ghost">All companies ×</Link>}</div>
+      <div className="flex flex-wrap gap-2 text-xs">{CATS.map(([k, l]) => <Link prefetch={false} key={k} href={link(k)} className={`btn-ghost ${cat === k ? "!border-accent text-accent" : ""}`}>{l}</Link>)}{c && <Link prefetch={false} href={`/filings?cat=${cat}`} className="btn-ghost">All companies ×</Link>}</div>
       <div className="grid xl:grid-cols-3 gap-4">
         <div className="card xl:col-span-2"><FilingList items={items} /></div>
         <div className="space-y-4">

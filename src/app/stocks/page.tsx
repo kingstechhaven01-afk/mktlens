@@ -33,7 +33,7 @@ export default async function Stocks({ searchParams }: PageProps<"/stocks">) {
         <table className="tbl"><thead><tr><th>Stock</th><th>Sector</th><th className="text-right">Last</th><th className="text-right">Day</th><th className="text-right">1M</th><th className="text-right">Value/day</th><th>Score</th></tr></thead>
           <tbody>{list.map(({ c, r }) => (
             <tr key={c.id}>
-              <td><Link href={`/stocks/${c.ticker}`} className="text-accent font-semibold">{c.ticker}</Link><div className="text-xs text-muted">{c.name}</div></td>
+              <td><Link prefetch={false} href={`/stocks/${c.ticker}`} className="text-accent font-semibold">{c.ticker}</Link><div className="text-xs text-muted">{c.name}</div></td>
               <td className="text-xs text-muted">{sectorLabel(c.sector)}</td>
               <td className="num text-right">{r ? naira(r.last) : "—"}</td><td className={`num text-right ${tone(r?.d1)}`}>{pct(r?.d1)}</td><td className={`num text-right ${tone(r?.m1)}`}>{pct(r?.m1)}</td>
               <td className="num text-right text-xs text-muted">{r ? big(r.v20) : "—"}</td><td><Score s={r?.score} /></td>

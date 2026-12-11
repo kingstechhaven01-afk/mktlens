@@ -35,7 +35,7 @@ export default async function Market({ searchParams }: PageProps<"/market">) {
   return (
     <div className="space-y-4">
       <PageHead title={focus ? `Market map · ${sectorLabel(focus)}` : "Market map"} sub={<>Every traded NGX stock by sector. Tile size = trading value; colour = {METRICS.find(([k]) => k === m)![1].toLowerCase()} {m === "score" ? "" : "change"}. Close of {b.asOf}.</>}
-        right={<div className="flex gap-1 text-xs">{METRICS.map(([k, l]) => <Link key={k} href={`/market?m=${k}${focus ? `&sector=${encodeURIComponent(focus)}` : ""}`} className={`px-2 py-1 rounded border ${m === k ? "border-accent text-accent" : "border-line text-muted"}`}>{l}</Link>)}{focus && <Link href={`/market?m=${m}`} className="px-2 py-1 rounded border border-line text-muted">All sectors ×</Link>}</div>} />
+        right={<div className="flex gap-1 text-xs">{METRICS.map(([k, l]) => <Link prefetch={false} key={k} href={`/market?m=${k}${focus ? `&sector=${encodeURIComponent(focus)}` : ""}`} className={`px-2 py-1 rounded border ${m === k ? "border-accent text-accent" : "border-line text-muted"}`}>{l}</Link>)}{focus && <Link prefetch={false} href={`/market?m=${m}`} className="px-2 py-1 rounded border border-line text-muted">All sectors ×</Link>}</div>} />
 
       <div className="card !p-1">
         <div className="relative w-full" style={{ aspectRatio: `${W} / ${H}` }}>
@@ -43,12 +43,12 @@ export default async function Market({ searchParams }: PageProps<"/market">) {
             const inner = squarify(bl.d.list.map((r) => ({ v: Math.sqrt(r.v20), d: r })), bl.w, bl.h - 14);
             return (
               <div key={bl.d.k} className="absolute border border-bg overflow-hidden" style={{ left: `${(bl.x / W) * 100}%`, top: `${(bl.y / H) * 100}%`, width: `${(bl.w / W) * 100}%`, height: `${(bl.h / H) * 100}%` }}>
-                <Link href={`/market?m=${m}&sector=${encodeURIComponent(bl.d.k)}`} className="block h-[14px] text-[9px] leading-[14px] px-1 uppercase tracking-wider text-muted bg-panel2 truncate hover:text-accent">{sectorLabel(bl.d.k)}</Link>
+                <Link prefetch={false} href={`/market?m=${m}&sector=${encodeURIComponent(bl.d.k)}`} className="block h-[14px] text-[9px] leading-[14px] px-1 uppercase tracking-wider text-muted bg-panel2 truncate hover:text-accent">{sectorLabel(bl.d.k)}</Link>
                 <div className="relative" style={{ height: "calc(100% - 14px)" }}>
                   {inner.map((c) => {
                     const v = val(c.d);
                     return (
-                      <Link key={c.d.id} href={`/stocks/${c.d.t}`} title={`${c.d.t} · ${c.d.n}\n${m === "score" ? `Score ${v?.toFixed(0) ?? "—"}` : pct(v)}`}
+                      <Link prefetch={false} key={c.d.id} href={`/stocks/${c.d.t}`} title={`${c.d.t} · ${c.d.n}\n${m === "score" ? `Score ${v?.toFixed(0) ?? "—"}` : pct(v)}`}
                         className="absolute border border-bg/80 grid place-items-center text-center overflow-hidden hover:outline hover:outline-1 hover:outline-accent"
                         style={{ left: `${(c.x / bl.w) * 100}%`, top: `${(c.y / (bl.h - 14)) * 100}%`, width: `${(c.w / bl.w) * 100}%`, height: `${(c.h / (bl.h - 14)) * 100}%`, background: color(v, m) }}>
                         {c.w > 38 && c.h > 22 && <span className="leading-tight"><span className="block text-[10px] font-semibold text-fg">{c.d.t}</span>{c.h > 34 && <span className="block text-[9px] num text-fg/80">{m === "score" ? v?.toFixed(0) ?? "" : pct(v, 1)}</span>}</span>}
@@ -89,7 +89,7 @@ export default async function Market({ searchParams }: PageProps<"/market">) {
             <tbody>{b.sectors.filter((s) => s.count >= 2).map((s) => {
               const rel3 = s.m3 != null && b.market3m != null ? s.m3 - b.market3m : null, rel1 = s.m1 != null && b.market1m != null ? s.m1 - b.market1m : null;
               const phase = rel3 == null || rel1 == null ? "—" : rel3 > 0 && rel1 > 0 ? "Leading" : rel3 > 0 ? "Fading" : rel1 > 0 ? "Improving" : "Lagging";
-              return (<tr key={s.sector}><td><Link href={`/market?m=${m}&sector=${encodeURIComponent(s.sector)}`} className="hover:text-accent">{sectorLabel(s.sector)}</Link></td>
+              return (<tr key={s.sector}><td><Link prefetch={false} href={`/market?m=${m}&sector=${encodeURIComponent(s.sector)}`} className="hover:text-accent">{sectorLabel(s.sector)}</Link></td>
                 <td className={`num text-right ${tone(s.w1)}`}>{pct(s.w1, 1)}</td><td className={`num text-right ${tone(s.m1)}`}>{pct(s.m1, 1)}</td><td className={`num text-right ${tone(s.m3)}`}>{pct(s.m3, 1)}</td>
                 <td className={`num text-right ${tone(rel3)}`}>{pct(rel3, 1)}</td><td className={`text-xs ${phase === "Leading" ? "text-up" : phase === "Lagging" ? "text-down" : phase === "Improving" ? "text-info" : "text-warn"}`}>{phase}</td></tr>);
             })}</tbody></table>

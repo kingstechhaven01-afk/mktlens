@@ -12,7 +12,7 @@ export default async function News({ searchParams }: PageProps<"/news">) {
   const theme = String(sp.theme ?? "") || undefined, topic = String(sp.topic ?? "") || undefined;
   const view = String(sp.view ?? (topic ? "policy" : "wire"));
   const items = await latestNews({ theme: topic ? `policy:${topic}` : view === "policy" ? "policy:" : theme, limit: 80 });
-  const tab = (v: string, l: string) => <Link href={`/news?view=${v}`} className={`px-3 py-1 rounded border text-sm ${view === v ? "border-accent text-accent" : "border-line text-muted"}`}>{l}</Link>;
+  const tab = (v: string, l: string) => <Link prefetch={false} href={`/news?view=${v}`} className={`px-3 py-1 rounded border text-sm ${view === v ? "border-accent text-accent" : "border-line text-muted"}`}>{l}</Link>;
   const grouped = new Map<string, typeof items>();
   if (view === "stocks") for (const n of items) for (const c of n.companies ?? []) (grouped.get(c.ticker) ?? grouped.set(c.ticker, []).get(c.ticker)!).push(n);
   return (
@@ -21,20 +21,20 @@ export default async function News({ searchParams }: PageProps<"/news">) {
       <div className="flex flex-wrap gap-2">{tab("wire", "Wire")}{tab("policy", "Government & policy")}{tab("stocks", "By stock")}</div>
       {view === "policy" && (
         <div className="flex flex-wrap gap-2 text-xs">
-          <Link href="/news?view=policy" className={`btn-ghost ${!topic ? "!border-accent" : ""}`}>All policy</Link>
-          {DRIVERS.map((d) => <Link key={d.key} href={`/news?topic=${d.key}`} title={`${d.why} Affects: ${d.sectors.map(sectorLabel).join(", ") || "all"}`} className={`btn-ghost ${topic === d.key ? "!border-accent" : ""}`}>{d.label}</Link>)}
+          <Link prefetch={false} href="/news?view=policy" className={`btn-ghost ${!topic ? "!border-accent" : ""}`}>All policy</Link>
+          {DRIVERS.map((d) => <Link prefetch={false} key={d.key} href={`/news?topic=${d.key}`} title={`${d.why} Affects: ${d.sectors.map(sectorLabel).join(", ") || "all"}`} className={`btn-ghost ${topic === d.key ? "!border-accent" : ""}`}>{d.label}</Link>)}
         </div>
       )}
       {view === "wire" && (
         <div className="flex flex-wrap gap-2 text-xs">
-          <Link href="/news" className={`btn-ghost ${!theme ? "!border-accent" : ""}`}>All</Link>
-          {Object.keys(THEMES).map((t) => <Link key={t} href={`/news?theme=${encodeURIComponent(t)}`} className={`btn-ghost ${theme === t ? "!border-accent" : ""}`}>{t}</Link>)}
+          <Link prefetch={false} href="/news" className={`btn-ghost ${!theme ? "!border-accent" : ""}`}>All</Link>
+          {Object.keys(THEMES).map((t) => <Link prefetch={false} key={t} href={`/news?theme=${encodeURIComponent(t)}`} className={`btn-ghost ${theme === t ? "!border-accent" : ""}`}>{t}</Link>)}
         </div>
       )}
-      {topic && (() => { const d = DRIVERS.find((x) => x.key === topic); return d ? <div className="card text-sm"><b>{d.label}.</b> <span className="text-muted">{d.why}</span> {d.sectors.length > 0 && <>Usually affects: {d.sectors.map((s) => <Link key={s} href={`/market?sector=${encodeURIComponent(s)}`} className="text-accent mr-2">{sectorLabel(s)}</Link>)}</>}</div> : null; })()}
+      {topic && (() => { const d = DRIVERS.find((x) => x.key === topic); return d ? <div className="card text-sm"><b>{d.label}.</b> <span className="text-muted">{d.why}</span> {d.sectors.length > 0 && <>Usually affects: {d.sectors.map((s) => <Link prefetch={false} key={s} href={`/market?sector=${encodeURIComponent(s)}`} className="text-accent mr-2">{sectorLabel(s)}</Link>)}</>}</div> : null; })()}
       {view === "stocks" ? (
         <div className="grid lg:grid-cols-2 gap-4">{[...grouped.entries()].sort((a, b) => b[1].length - a[1].length).map(([t, list]) => (
-          <Panel key={t} title={`${t} · ${list.length}`} right={<Link href={`/stocks/${t}`} className="text-xs text-accent">Stock →</Link>}><NewsList items={list.slice(0, 5)} /></Panel>))}
+          <Panel key={t} title={`${t} · ${list.length}`} right={<Link prefetch={false} href={`/stocks/${t}`} className="text-xs text-accent">Stock →</Link>}><NewsList items={list.slice(0, 5)} /></Panel>))}
           {!grouped.size && <p className="text-sm text-muted">No stories linked to stocks yet.</p>}</div>
       ) : <div className="card"><NewsList items={items} /></div>}
       <div className="card text-xs text-muted space-y-1">

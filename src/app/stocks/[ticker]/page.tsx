@@ -44,14 +44,14 @@ export default async function Stock({ params }: PageProps<"/stocks/[ticker]">) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link href="/stocks" className="text-xs text-muted">← All stocks</Link>
+          <Link prefetch={false} href="/stocks" className="text-xs text-muted">← All stocks</Link>
           <h1 className="text-2xl font-semibold flex flex-wrap items-center gap-2">{c.ticker} {sc && <Score s={sc.score} />}</h1>
-          <p className="text-muted text-sm">{c.name} · <Link href={`/market?sector=${encodeURIComponent(c.sector ?? "")}`} className="hover:text-accent">{sectorLabel(c.sector)}</Link> · NGX</p>
+          <p className="text-muted text-sm">{c.name} · <Link prefetch={false} href={`/market?sector=${encodeURIComponent(c.sector ?? "")}`} className="hover:text-accent">{sectorLabel(c.sector)}</Link> · NGX</p>
         </div>
         <div className="flex flex-wrap gap-2 items-center">
           {last && <div className="text-right mr-2"><div className="num text-xl">{naira(n(last.close))}</div><div className={`num text-sm ${tone(row?.d1)}`}>{pct(row?.d1)} · {last.day}</div></div>}
           {!watched.length ? <ActionForm action={addWatch} submit="☆ Watch" ghost><input type="hidden" name="ticker" value={c.ticker} /></ActionForm> : <span className="chip text-accent border-accent/50">★ On watchlist</span>}
-          <Link href={`/connections?t=${c.ticker}`} className="btn">⟡ Connections</Link>
+          <Link prefetch={false} href={`/connections?t=${c.ticker}`} className="btn">⟡ Connections</Link>
         </div>
       </div>
 
@@ -97,7 +97,7 @@ export default async function Stock({ params }: PageProps<"/stocks/[ticker]">) {
           ) : <p className="text-sm text-muted">Needs more trading days to measure.</p>}
           {sectorDrivers.length > 0 && <div className="mt-3 pt-3 border-t border-line text-xs space-y-1"><div className="text-muted">Policy that usually hits {sectorLabel(c.sector)}:</div>{sectorDrivers.map((d) => <p key={d.key}><b>{d.label}</b>: <span className="text-muted">{d.why}</span></p>)}</div>}
         </Panel>
-        <Panel title="Connections" right={<Link href={`/connections?t=${c.ticker}`} className="text-xs text-accent">Open map →</Link>}>
+        <Panel title="Connections" right={<Link prefetch={false} href={`/connections?t=${c.ticker}`} className="text-xs text-accent">Open map →</Link>}>
           <div className="space-y-3 text-sm">
             <Group title="Tend to move the day AFTER this stock" items={L?.followers ?? []} byId={byId} hint="watch these when it moves" />
             <Group title="This stock tends to move the day after" items={L?.leaders ?? []} byId={byId} hint="early warning for it" />
@@ -115,7 +115,7 @@ export default async function Stock({ params }: PageProps<"/stocks/[ticker]">) {
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4">
-        <Panel title="Official NGX filings" right={<Link href={`/filings?t=${c.ticker}`} className="text-xs text-accent">All →</Link>}><FilingList items={filings.slice(0, 12)} hideTicker /></Panel>
+        <Panel title="Official NGX filings" right={<Link prefetch={false} href={`/filings?t=${c.ticker}`} className="text-xs text-accent">All →</Link>}><FilingList items={filings.slice(0, 12)} hideTicker /></Panel>
         <Panel title="News & policy around it"><NewsList items={news} /></Panel>
       </div>
       {events.length > 0 && <Panel title="Coming up"><ul className="text-sm space-y-1">{events.map(({ e }) => <li key={e.id}><span className="num text-xs text-muted mr-2">{e.day}</span>{e.sourceUrl ? <a href={e.sourceUrl} target="_blank" rel="noopener noreferrer" className="hover:text-accent">{e.title}</a> : e.title}</li>)}</ul></Panel>}
@@ -127,7 +127,7 @@ function Group({ title, items, byId, hint }: { title: string; items: { id: numbe
   return (
     <div>
       <div className="text-xs text-muted mb-1">{title}{hint && <span className="text-[0.65rem]"> · {hint}</span>}</div>
-      {items.length ? <div className="flex flex-wrap gap-1.5">{items.slice(0, 8).map((p) => { const r = byId.get(p.id); return r ? <Link key={p.id} href={`/stocks/${r.t}`} className="chip hover:border-accent" title={`correlation ${p.r.toFixed(2)} over ${p.n} days`}><b className="text-fg">{r.t}</b><span className="num text-muted">{p.r.toFixed(2)}</span></Link> : null; })}</div>
+      {items.length ? <div className="flex flex-wrap gap-1.5">{items.slice(0, 8).map((p) => { const r = byId.get(p.id); return r ? <Link prefetch={false} key={p.id} href={`/stocks/${r.t}`} className="chip hover:border-accent" title={`correlation ${p.r.toFixed(2)} over ${p.n} days`}><b className="text-fg">{r.t}</b><span className="num text-muted">{p.r.toFixed(2)}</span></Link> : null; })}</div>
         : <p className="text-xs text-muted">None found yet.</p>}
     </div>
   );

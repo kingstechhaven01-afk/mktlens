@@ -29,7 +29,7 @@ export default async function Connections({ searchParams }: PageProps<"/connecti
       <div className="space-y-4">
         <PageHead title="Connections" sub="Pick a stock to see what it is linked to: stocks that move the day after it, stocks that move with it, its sector, macro drivers and sourced business links." />
         {pick}
-        <Panel title="Most traded: start here"><div className="flex flex-wrap gap-2">{top.slice(0, 40).map((r) => <Link key={r.id} href={`/connections?t=${r.t}`} className="chip hover:border-accent"><b>{r.t}</b><span className={`num ${tone(r.d1)}`}>{pct(r.d1, 1)}</span></Link>)}</div></Panel>
+        <Panel title="Most traded: start here"><div className="flex flex-wrap gap-2">{top.slice(0, 40).map((r) => <Link prefetch={false} key={r.id} href={`/connections?t=${r.t}`} className="chip hover:border-accent"><b>{r.t}</b><span className={`num ${tone(r.d1)}`}>{pct(r.d1, 1)}</span></Link>)}</div></Panel>
         <LeadLagBoard b={b} links={links} />
       </div>
     );
@@ -55,7 +55,7 @@ export default async function Connections({ searchParams }: PageProps<"/connecti
 
   return (
     <div className="space-y-4">
-      <PageHead title={`Connections · ${c.ticker}`} sub={<>{c.name} · {sectorLabel(c.sector)} · <Link href={`/stocks/${c.ticker}`} className="text-accent">Stock in full →</Link></>} right={pick} />
+      <PageHead title={`Connections · ${c.ticker}`} sub={<>{c.name} · {sectorLabel(c.sector)} · <Link prefetch={false} href={`/stocks/${c.ticker}`} className="text-accent">Stock in full →</Link></>} right={pick} />
       <div className="grid xl:grid-cols-3 gap-4">
         <div className="card xl:col-span-2 !p-2">
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`Connections map for ${c.ticker}`}>
@@ -98,7 +98,7 @@ export default async function Connections({ searchParams }: PageProps<"/connecti
       <Panel title={`${c.ticker} connections in a table`}>
         <table className="tbl"><thead><tr><th>Link</th><th>Type</th><th className="text-right">Strength</th><th className="text-right">Day</th><th>Score</th></tr></thead>
           <tbody>{nodes.map((nd) => { const r = b.rows.find((x) => x.t === nd.label); return (
-            <tr key={nd.key}><td>{nd.href ? <Link href={nd.href} className="text-accent">{nd.label}</Link> : nd.label}</td><td className="text-xs" style={{ color: COLORS[nd.kind] }}>{NAMES[nd.kind]}</td>
+            <tr key={nd.key}><td>{nd.href ? <Link prefetch={false} href={nd.href} className="text-accent">{nd.label}</Link> : nd.label}</td><td className="text-xs" style={{ color: COLORS[nd.kind] }}>{NAMES[nd.kind]}</td>
               <td className="num text-right text-xs">{nd.r != null ? nd.r.toFixed(2) : "—"}</td><td className={`num text-right ${tone(nd.d1)}`}>{pct(nd.d1)}</td><td>{r ? <Score s={r.score} /> : null}</td></tr>); })}</tbody></table>
       </Panel>
     </div>
@@ -112,7 +112,7 @@ function LeadLagBoard({ b, links }: { b: NonNullable<Awaited<ReturnType<typeof g
   return (
     <Panel title="Today’s ripple watch" right={<span className="text-xs text-muted">big movers today → stocks that have tended to follow next day</span>}>
       {ideas.length ? <table className="tbl"><thead><tr><th>Moved today</th><th className="text-right">Move</th><th>Has tended to lead</th><th className="text-right">Link r</th><th>Follower score</th></tr></thead>
-        <tbody>{ideas.map((x, i) => <tr key={i}><td><Link href={`/connections?t=${x.lead.t}`} className="text-accent">{x.lead.t}</Link></td><td className={`num text-right ${tone(x.lead.d1)}`}>{pct(x.lead.d1, 1)}</td><td><Link href={`/stocks/${x.follow!.t}`} className="text-accent">{x.follow!.t}</Link></td><td className="num text-right">{x.rr.toFixed(2)}</td><td><Score s={x.follow!.score} /></td></tr>)}</tbody></table>
+        <tbody>{ideas.map((x, i) => <tr key={i}><td><Link prefetch={false} href={`/connections?t=${x.lead.t}`} className="text-accent">{x.lead.t}</Link></td><td className={`num text-right ${tone(x.lead.d1)}`}>{pct(x.lead.d1, 1)}</td><td><Link prefetch={false} href={`/stocks/${x.follow!.t}`} className="text-accent">{x.follow!.t}</Link></td><td className="num text-right">{x.rr.toFixed(2)}</td><td><Score s={x.follow!.score} /></td></tr>)}</tbody></table>
         : <p className="text-sm text-muted">No big moves with a known follower today.</p>}
     </Panel>
   );

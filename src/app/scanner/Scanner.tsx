@@ -48,7 +48,7 @@ export function Scanner({ rows, sectors, labels, initialSort }: { rows: Row[]; s
           <tbody>{list.map((x, i) => (
             <tr key={x.id}>
               <td className="num text-muted text-xs">{i + 1}</td>
-              <td className="max-w-52"><Link href={`/stocks/${x.t}`} className="text-accent font-semibold">{x.t}</Link><div className="text-[0.7rem] text-muted truncate">{labels[x.sec ?? ""] ?? x.sec ?? ""}</div></td>
+              <td className="max-w-52"><Link prefetch={false} href={`/stocks/${x.t}`} className="text-accent font-semibold">{x.t}</Link><div className="text-[0.7rem] text-muted truncate">{labels[x.sec ?? ""] ?? x.sec ?? ""}</div></td>
               <td><span className={`num font-semibold ${x.score! >= 60 ? "text-up" : x.score! <= 40 ? "text-down" : ""}`}>{x.score!.toFixed(0)}</span>{x.cov != null && x.cov < 70 && <span className="text-[0.6rem] text-muted ml-1" title="Share of the model with live data">{x.cov}%</span>}</td>
               <td className="hidden md:table-cell text-xs">{bias(x.score!)}</td>
               <td className={`num text-right ${t(x.d1)}`}>{p(x.d1)}</td><td className={`num text-right ${t(x.m1)}`}>{p(x.m1)}</td><td className={`num text-right ${t(x.m3)}`}>{p(x.m3)}</td>

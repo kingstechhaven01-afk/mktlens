@@ -37,7 +37,7 @@ export default async function Rates() {
         <Panel title="Rate-sensitive stocks: banks">
           {banks ? <div className="text-sm space-y-1"><div className="flex justify-between"><span>Banks & finance, 1 month</span><span className={`num ${tone(banks.m1)}`}>{pct(banks.m1)}</span></div><div className="flex justify-between"><span>3 months</span><span className={`num ${tone(banks.m3)}`}>{pct(banks.m3)}</span></div><div className="flex justify-between"><span>Average score</span><Score s={banks.score} /></div>
             <p className="text-[0.7rem] text-muted pt-2">High rates help banks earn more on loans and T-bills, but make shares less attractive than fixed income. A rate cut usually lifts the whole market.</p>
-            <Link href="/market?sector=FINANCIAL%20SERVICES" className="text-xs text-accent">See all bank stocks →</Link></div> : <p className="text-sm text-muted">No data yet.</p>}
+            <Link prefetch={false} href="/market?sector=FINANCIAL%20SERVICES" className="text-xs text-accent">See all bank stocks →</Link></div> : <p className="text-sm text-muted">No data yet.</p>}
         </Panel>
       </div>
       <Panel title="Record a new official figure">

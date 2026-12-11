@@ -33,11 +33,11 @@ export function NewsList({ items }: { items: NewsRow[] }) {
             {n.themes?.includes("policy:") && (() => {
               const ds = DRIVERS.filter((d) => n.themes!.split(",").includes(`policy:${d.key}`));
               return <div className="text-xs flex flex-wrap gap-x-3 gap-y-1"><span className="chip text-info border-info/40">Policy / macro</span>{ds.map((d) => (
-                <span key={d.key} title={d.why}><b className="text-fg">{d.label}</b>{d.sectors.length ? <span className="text-muted"> → {d.sectors.map((s) => <Link key={s} href={`/market?sector=${encodeURIComponent(s)}`} className="hover:text-accent">{sectorLabel(s)}</Link>).reduce<React.ReactNode[]>((a, x, i) => (i ? [...a, ", ", x] : [x]), [])}</span> : <span className="text-muted"> → all stocks</span>}</span>))}</div>;
+                <span key={d.key} title={d.why}><b className="text-fg">{d.label}</b>{d.sectors.length ? <span className="text-muted"> → {d.sectors.map((s) => <Link prefetch={false} key={s} href={`/market?sector=${encodeURIComponent(s)}`} className="hover:text-accent">{sectorLabel(s)}</Link>).reduce<React.ReactNode[]>((a, x, i) => (i ? [...a, ", ", x] : [x]), [])}</span> : <span className="text-muted"> → all stocks</span>}</span>))}</div>;
             })()}
             {!!n.companies?.length && (
               <div className="text-xs flex flex-wrap gap-2">Affects: {n.companies.map((c) => (
-                <Link key={c.ticker} href={`/companies/${c.ticker}`} className="text-accent" title={c.why ?? ""}>{c.ticker}</Link>))}
+                <Link prefetch={false} key={c.ticker} href={`/stocks/${c.ticker}`} className="text-accent" title={c.why ?? ""}>{c.ticker}</Link>))}
               </div>
             )}
             {n.credibility !== "official" && n.credibilityNote && <p className="text-xs text-muted">{n.credibilityNote}</p>}

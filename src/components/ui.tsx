@@ -35,7 +35,7 @@ export function Meter({ s }: { s: number }) {
 }
 
 export function Tick({ t, className = "" }: { t: string; className?: string }) {
-  return <Link href={`/stocks/${encodeURIComponent(t)}`} className={`text-accent font-semibold hover:underline ${className}`}>{t}</Link>;
+  return <Link prefetch={false} href={`/stocks/${encodeURIComponent(t)}`} className={`text-accent font-semibold hover:underline ${className}`}>{t}</Link>;
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
@@ -55,7 +55,7 @@ export function NoData() {
   return (
     <div className="card text-sm space-y-2">
       <p className="font-medium">No market data yet.</p>
-      <p className="text-muted">Open <Link href="/data" className="text-accent">Data status</Link> and press “Update everything now”. After that, MktLens updates itself every weekday evening.</p>
+      <p className="text-muted">Open <Link prefetch={false} href="/data" className="text-accent">Data status</Link> and press “Update everything now”. After that, MktLens updates itself every weekday evening.</p>
     </div>
   );
 }

@@ -55,7 +55,7 @@ export default async function Overview() {
             {brief.map((l) => <li key={l.tag} className="flex gap-3"><span className="hud-label w-16 shrink-0 pt-0.5 !text-accent">{l.tag}</span><span>{l.text}</span></li>)}
           </ul>
         </Panel>
-        <Panel title="Coming up" right={<Link href="/calendar" className="text-xs text-accent">Calendar →</Link>}>
+        <Panel title="Coming up" right={<Link prefetch={false} href="/calendar" className="text-xs text-accent">Calendar →</Link>}>
           {events.length ? <ul className="text-sm space-y-1.5">{events.slice(0, 8).map(({ e, t }) => (
             <li key={e.id} className="flex gap-2"><span className="num text-xs text-muted w-20 shrink-0">{e.day}</span><span className={e.importance >= 3 ? "text-accent" : ""}>{t ? <Tick t={t} className="mr-1" /> : null}{e.title.replace(`${t}: `, "")}</span></li>))}</ul>
             : <p className="text-sm text-muted">No events in the next 30 days yet.</p>}
@@ -63,13 +63,13 @@ export default async function Overview() {
       </div>
 
       <div className="grid lg:grid-cols-3 gap-4">
-        <Panel title="Strongest scores" right={<Link href="/scanner" className="text-xs text-accent">Trade scanner →</Link>}>
+        <Panel title="Strongest scores" right={<Link prefetch={false} href="/scanner" className="text-xs text-accent">Trade scanner →</Link>}>
           <ScoreList rows={scored.slice(0, 8)} />
         </Panel>
-        <Panel title="Weakest scores" right={<Link href="/scanner?sort=asc" className="text-xs text-accent">All →</Link>}>
+        <Panel title="Weakest scores" right={<Link prefetch={false} href="/scanner?sort=asc" className="text-xs text-accent">All →</Link>}>
           <ScoreList rows={scored.slice(-8).reverse()} />
         </Panel>
-        <Panel title="Movers today" right={<Link href="/market" className="text-xs text-accent">Market map →</Link>}>
+        <Panel title="Movers today" right={<Link prefetch={false} href="/market" className="text-xs text-accent">Market map →</Link>}>
           <div className="grid grid-cols-2 gap-3 text-sm">
             {[["Up", movers.slice(0, 7).filter((r) => r.d1! > 0)], ["Down", movers.slice(-7).reverse().filter((r) => r.d1! < 0)]].map(([l, list]) => (
               <div key={l as string}><div className="text-xs text-muted mb-1">{l as string}</div>
@@ -81,15 +81,15 @@ export default async function Overview() {
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4">
-        <Panel title="Latest NGX filings" right={<Link href="/filings" className="text-xs text-accent">All filings →</Link>}><FilingList items={filings} /></Panel>
-        <Panel title="News & policy" right={<Link href="/news" className="text-xs text-accent">All news →</Link>}><NewsList items={news} /></Panel>
+        <Panel title="Latest NGX filings" right={<Link prefetch={false} href="/filings" className="text-xs text-accent">All filings →</Link>}><FilingList items={filings} /></Panel>
+        <Panel title="News & policy" right={<Link prefetch={false} href="/news" className="text-xs text-accent">All news →</Link>}><NewsList items={news} /></Panel>
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Panel title="Sectors this month">
           <table className="tbl"><thead><tr><th>Sector</th><th className="text-right">Day</th><th className="text-right">Week</th><th className="text-right">Month</th><th className="text-right">Avg score</th></tr></thead>
             <tbody>{b.sectors.filter((s) => s.count >= 2).map((s) => (
-              <tr key={s.sector}><td><Link href={`/market?sector=${encodeURIComponent(s.sector)}`} className="hover:text-accent">{sectorLabel(s.sector)}</Link> <span className="text-xs text-muted">{s.count}</span></td>
+              <tr key={s.sector}><td><Link prefetch={false} href={`/market?sector=${encodeURIComponent(s.sector)}`} className="hover:text-accent">{sectorLabel(s.sector)}</Link> <span className="text-xs text-muted">{s.count}</span></td>
                 <td className={`num text-right ${tone(s.d1)}`}>{pct(s.d1)}</td><td className={`num text-right ${tone(s.w1)}`}>{pct(s.w1)}</td><td className={`num text-right ${tone(s.m1)}`}>{pct(s.m1)}</td><td className="text-right"><Score s={s.score} /></td></tr>))}</tbody></table>
         </Panel>
         <Panel title="Score shifts" right={<span className="text-xs text-muted">bias changed since last run</span>}>
