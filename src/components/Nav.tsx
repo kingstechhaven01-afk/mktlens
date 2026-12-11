@@ -3,10 +3,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export const NAV: { group: string; items: [string, string, string][] }[] = [
-  { group: "Board", items: [["/", "Market board", "▦"], ["/scanner", "Scanner", "≡"], ["/news", "News", "◉"]] },
-  { group: "My money", items: [["/portfolio", "Portfolio", "◧"], ["/watchlist", "Watchlist", "☆"]] },
-  { group: "Research", items: [["/companies", "Companies", "▤"], ["/assistant", "Assistant", "◎"], ["/learn", "Learn", "?"]] },
-  { group: "Tools", items: [["/tools", "Calculators", "∑"]] },
+  { group: "Board", items: [["/", "Overview", "▦"], ["/scanner", "Trade scanner", "≡"], ["/market", "Market map", "▩"]] },
+  { group: "Stocks", items: [["/stocks", "All stocks", "▤"], ["/connections", "Connections", "⟡"], ["/watchlist", "Watchlist", "☆"]] },
+  { group: "Information", items: [["/news", "News & policy", "◉"], ["/filings", "NGX filings", "▣"], ["/calendar", "Calendar", "◷"]] },
+  { group: "Macro", items: [["/rates", "CBN rates", "%"], ["/macro", "Oil & naira", "◈"]] },
+  { group: "Tools", items: [["/tools", "Calculators", "∑"], ["/learn", "Learn", "?"], ["/data", "Data status", "◌"]] },
 ];
 
 const active = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));

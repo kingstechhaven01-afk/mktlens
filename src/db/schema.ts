@@ -1,5 +1,5 @@
 import {
-  pgTable, serial, text, integer, numeric, date, timestamp, boolean, uniqueIndex, index,
+  pgTable, serial, text, integer, numeric, date, timestamp, boolean, uniqueIndex, index, jsonb, doublePrecision,
 } from "drizzle-orm/pg-core";
 
 // Listed companies (NGX first, US later). Filled from a data provider, never typed by hand.
@@ -11,6 +11,8 @@ export const companies = pgTable("companies", {
   sector: text("sector"),
   cik: integer("cik"),                        // SEC id for US companies (used for EDGAR filings)
   kind: text("kind"),                         // Common Stock | ETF | Preferred Stock ...
+  isin: text("isin"),
+  active: boolean("active").notNull().default(true),
   currency: text("currency").notNull().default("NGN"),
   source: text("source").notNull(),           // where the listing came from
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -97,3 +99,77 @@ export const alerts = pgTable("alerts", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   sentAt: timestamp("sent_at"),
 });
+
+// Official NGX company disclosures (results, corporate actions, director dealings, board meetings...).
+export const disclosures = pgTable("disclosures", {
+  id: serial("id").primaryKey(),
+  ngxId: text("ngx_id").notNull(),            // the NGX list item id
+  symbol: text("symbol"),
+  companyId: integer("company_id").references(() => companies.id),
+  companyName: text("company_name"),
+  type: text("type").notNull(),               // NGX's own Type_of_Submission
+  category: text("category").notNull(),       // results | forecast | dividend | insider | board | agm | capital | other
+  tone: text("tone").notNull().default("neutral"), // positive | negative | neutral (keyword rule)
+  title: text("title").notNull(),
+  url: text("url").notNull(),
+  publishedAt: timestamp("published_at").notNull(),
+}, (t) => [uniqueIndex("disclosures_ngx").on(t.ngxId), index("disclosures_company").on(t.companyId), index("disclosures_pub").on(t.publishedAt)]);
+
+// Daily macro series: brent, wti, natgas, usdngn ...
+export const macroSeries = pgTable("macro_series", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull(),
+  day: date("day").notNull(),
+  value: doublePrecision("value").notNull(),
+  source: text("source").notNull(),
+}, (t) => [uniqueIndex("macro_key_day").on(t.key, t.day)]);
+
+// Official facts typed in with their source (MPR, inflation, CRR...). Each change is a new row (history).
+export const macroFacts = pgTable("macro_facts", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull(),                 // mpr | inflation | core_inflation | food_inflation | crr | corridor | tbill_364
+  value: doublePrecision("value"),
+  text: text("text"),
+  asOf: date("as_of").notNull(),
+  sourceUrl: text("source_url").notNull(),
+  note: text("note"),
+}, (t) => [uniqueIndex("macro_fact_key_asof").on(t.key, t.asOf)]);
+
+// Calendar: MPC meetings, CPI releases, AGMs, board meetings, dividend dates.
+export const events = pgTable("events", {
+  id: serial("id").primaryKey(),
+  day: date("day").notNull(),
+  title: text("title").notNull(),
+  kind: text("kind").notNull(),               // mpc | cpi | gdp | agm | board | dividend | holiday | other
+  importance: integer("importance").notNull().default(2), // 1 low .. 3 high
+  companyId: integer("company_id").references(() => companies.id),
+  sourceUrl: text("source_url"),
+  ref: text("ref"),                           // dedupe key
+}, (t) => [uniqueIndex("events_ref").on(t.ref), index("events_day").on(t.day)]);
+
+// Nightly score per stock, so we keep score history.
+export const scores = pgTable("scores", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  day: date("day").notNull(),
+  score: doublePrecision("score").notNull(),
+  coverage: doublePrecision("coverage").notNull(),
+  drivers: jsonb("drivers").notNull(),
+}, (t) => [uniqueIndex("scores_company_day").on(t.companyId, t.day), index("scores_day").on(t.day)]);
+
+// Pre-computed board data (market map, breadth, correlations...) so pages load instantly.
+export const kv = pgTable("kv", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Each data feed run, for the Data status panel.
+export const feedRuns = pgTable("feed_runs", {
+  id: serial("id").primaryKey(),
+  feed: text("feed").notNull(),
+  ok: boolean("ok").notNull(),
+  count: integer("count").notNull().default(0),
+  message: text("message"),
+  ranAt: timestamp("ran_at").defaultNow().notNull(),
+}, (t) => [index("feed_runs_feed").on(t.feed, t.ranAt)]);

@@ -24,7 +24,6 @@ company connection map, US stocks (SEC EDGAR).
 2. `npm install`
 3. Copy `.env.example` to `.env.local` and fill in:
    - `EODHD_API_KEY` — free key from eodhd.com (20 calls/day, 1 year of daily prices, personal use).
-   - `ANTHROPIC_API_KEY` — for the AI assistant (pay as you go).
 4. `npm run dev` and open http://localhost:3000
 5. On Overview press **Load NGX companies**, add holdings on Portfolio, then press **Update prices for my stocks** once a day.
 

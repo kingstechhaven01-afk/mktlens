@@ -1,52 +1,24 @@
-import Link from "next/link";
 import { connection } from "next/server";
-import { getDb, schema } from "@/db";
-import { scoreCompanies } from "@/lib/score";
-import { ScoreTable, ScoreHowTo } from "@/components/ScoreTable";
+import { getBoard } from "@/lib/board";
+import { SECTOR_LABEL } from "@/lib/sectors";
+import { NoData, PageHead } from "@/components/ui";
+import { Scanner } from "./Scanner";
 
-const VIEWS = [["all", "All scored"], ["mine", "My holdings"], ["watch", "Watchlist"], ["ngx", "NGX"], ["us", "US"]] as const;
-const MOODS = [["", "Any"], ["Bullish", "Bullish"], ["Neutral", "Neutral"], ["Bearish", "Bearish"]] as const;
-const SORTS = [["score", "Score"], ["day", "Day change"], ["m1", "1 month"], ["m3", "3 months"]] as const;
-
-export default async function Scanner({ searchParams }: PageProps<"/scanner">) {
+export default async function ScannerPage({ searchParams }: PageProps<"/scanner">) {
   await connection();
-  const sp = await searchParams;
-  const view = String(sp.view ?? "all"), mood = String(sp.mood ?? ""), sort = String(sp.sort ?? "score");
-  const db = await getDb();
-  const [rows, held, watched] = await Promise.all([
-    scoreCompanies(),
-    db.selectDistinct({ id: schema.transactions.companyId }).from(schema.transactions),
-    db.selectDistinct({ id: schema.watchlist.companyId }).from(schema.watchlist),
-  ]);
-  const H = new Set(held.map((r) => r.id)), W = new Set(watched.map((r) => r.id));
-  let list = rows.filter((r) =>
-    view === "mine" ? H.has(r.companyId) : view === "watch" ? W.has(r.companyId) : view === "ngx" ? r.exchange === "XNSA" : view === "us" ? r.exchange === "US" : true);
-  if (mood) list = list.filter((r) => r.label === mood);
-  const key = (r: (typeof rows)[number]) => (sort === "day" ? r.dayChg : sort === "m1" ? r.m1 : sort === "m3" ? r.m3 : r.score) ?? -Infinity;
-  list = [...list].sort((a, b) => key(b) - key(a));
-  const q = (p: Record<string, string>) => `/scanner?${new URLSearchParams({ view, mood, sort, ...p })}`;
-
+  const sort = String((await searchParams).sort ?? "score");
+  const b = await getBoard();
+  if (!b) return <div className="space-y-4"><PageHead title="Trade scanner" /><NoData /></div>;
+  const sectors = [...new Set(b.rows.map((r) => r.sec).filter((s): s is string => !!s))].sort();
+  const labels = Object.fromEntries(sectors.map((s) => [s, SECTOR_LABEL[s.toUpperCase()] ?? s]));
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="page-title">Scanner</h1>
-        <p className="page-sub">Every stock we have prices for, ranked by MktLens Score. Load more by opening any company and pressing “Load prices”.</p>
+      <PageHead title="Trade scanner" sub={<>Every NGX stock ranked by MktLens Score, with a column for each driver. Close of {b.asOf}. Click a column to sort.</>} />
+      <Scanner rows={b.rows.map((r) => ({ ...r, spark: [] }))} sectors={sectors} labels={labels} initialSort={sort} />
+      <div className="card text-xs text-muted space-y-1">
+        <p><b className="text-fg">How the score works.</b> Eight drivers, each read 0–100 on a fixed scale: Price strength 20%, Momentum 20%, Buying interest 10%, Macro tailwind 15% (how the stock reacts to oil and the naira, times this month&apos;s move), Official filings 15% (NGX disclosures), News flow 10%, Seasonality 5%, Fundamentals 5%.</p>
+        <p>A driver without data drops out and the rest are reweighted; the small % next to a score shows how much of the model is live. <span className="text-up">60+ Bullish</span>, <span className="text-down">40 or less Bearish</span>. Recalculated every weekday evening after the close. It describes what the data shows, not when to buy or sell.</p>
       </div>
-      <div className="card flex flex-wrap gap-x-6 gap-y-2 text-xs">
-        {[["Show", VIEWS, "view", view], ["Mood", MOODS, "mood", mood], ["Sort by", SORTS, "sort", sort]].map(([label, opts, k, cur]) => (
-          <div key={label as string} className="flex items-center gap-1 flex-wrap">
-            <span className="text-muted mr-1">{label as string}</span>
-            {(opts as readonly (readonly [string, string])[]).map(([v, l]) => (
-              <Link key={v} href={q({ [k as string]: v })} className={`px-2 py-0.5 rounded border ${cur === v ? "border-accent text-accent" : "border-line text-muted hover:text-fg"}`}>{l}</Link>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className="card">
-        <div className="panel-h"><h2>{list.length} stocks</h2></div>
-        {list.length ? <ScoreTable rows={list} rank /> : <p className="text-sm text-muted">Nothing here yet. Stocks appear once they have 30+ days of prices.</p>}
-      </div>
-      <div className="card"><ScoreHowTo /></div>
     </div>
   );
 }

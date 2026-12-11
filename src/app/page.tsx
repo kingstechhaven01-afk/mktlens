@@ -1,141 +1,115 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { getHoldings } from "@/lib/portfolio";
-import { money, pct } from "@/lib/num";
-import { ActionButton } from "@/components/ActionForm";
-import { importNgxCompanies, importUsCompanies, syncPrices, refreshNewsAction } from "./actions";
-import { latestNews, recentAlerts, dataFreshness } from "@/lib/news/query";
+import { getBoard } from "@/lib/board";
+import { briefing } from "@/lib/briefing";
+import { facts, filingCounts, latestFilings, upcomingEvents, macroSeries } from "@/lib/info";
+import { latestNews } from "@/lib/news/query";
 import { NewsList } from "@/components/NewsList";
-import { scoreCompanies } from "@/lib/score";
-import { ScoreTable, ScoreHowTo } from "@/components/ScoreTable";
-import { companyPath } from "@/lib/companies";
-import { getDb, schema } from "@/db";
-import { sql } from "drizzle-orm";
+import { FilingList } from "@/components/FilingList";
+import { Panel, Score, Tick, pct, tone, NoData, PageHead, naira } from "@/components/ui";
+import { Sparkline } from "@/components/Sparkline";
+import { sectorLabel } from "@/lib/sectors";
 
-const fmt = (d: Date | null) => d ? d.toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" }) : "never";
-const staleDays = (day: string | null) => day ? (Date.now() - new Date(day).getTime()) / 864e5 : 0;
-
-export default async function Board() {
+export default async function Overview() {
   await connection();
-  const db = await getDb();
-  const [holdings, alerts, fresh, scores, watched, byEx] = await Promise.all([
-    getHoldings(), recentAlerts(8), dataFreshness(), scoreCompanies(),
-    db.selectDistinct({ id: schema.watchlist.companyId }).from(schema.watchlist),
-    db.select({ ex: schema.companies.exchange, c: sql<number>`count(*)::int` }).from(schema.companies).groupBy(schema.companies.exchange),
+  const b = await getBoard();
+  if (!b) return <div className="space-y-4"><PageHead title="Overview" /><NoData /></div>;
+  const [f, counts, events, filings, news, macro] = await Promise.all([
+    facts(), filingCounts(1), upcomingEvents(30), latestFilings({ limit: 10 }), latestNews({ limit: 8 }), macroSeries(["brent", "usdngn"], 60),
   ]);
-  const myNews = await latestNews({ companyIds: holdings.map((h) => h.companyId), limit: 8 });
-  const mine = new Set([...holdings.map((h) => h.companyId), ...watched.map((w) => w.id)]);
-  const myScores = scores.filter((s) => mine.has(s.companyId));
-  const movers = scores.filter((s) => s.dayChg != null).sort((a, b) => b.dayChg! - a.dayChg!);
-  const gainers = movers.filter((m) => m.dayChg! > 0).slice(0, 5), losers = movers.slice(-5).reverse().filter((m) => m.dayChg! < 0);
-  const ngxCount = byEx.find((r) => r.ex === "XNSA")?.c ?? 0, usCount = byEx.find((r) => r.ex === "US")?.c ?? 0;
+  const mpr = f.latest.get("mpr")?.value ?? null, infl = f.latest.get("inflation")?.value ?? null;
+  const brief = briefing(b, { filings: counts, events: events.map((e) => ({ day: e.e.day, title: e.e.title })), mpr, inflation: infl });
+  const today = b.rows.filter((r) => r.day === b.asOf);
+  const scored = b.rows.filter((r) => r.score != null).sort((x, y) => y.score! - x.score!);
+  const movers = today.filter((r) => r.d1 != null && r.v20 > 0).sort((x, y) => y.d1! - x.d1!);
+  const idx = b.market.level, d1 = idx.length > 1 ? (idx.at(-1)! / idx.at(-2)! - 1) * 100 : null;
+  const last = (k: string) => macro[k]?.at(-1);
 
-  const currencies = [...new Set(holdings.map((h) => h.currency))];
-  const totals = (currencies.length ? currencies : ["NGN"]).map((cur) => {
-    const hs = holdings.filter((h) => h.currency === cur);
-    const invested = hs.reduce((s, h) => s + h.invested, 0), value = hs.reduce((s, h) => s + (h.marketValue ?? h.invested), 0);
-    return { cur, invested, value, pl: value - invested, plPct: invested ? ((value - invested) / invested) * 100 : null, income: hs.reduce((s, h) => s + h.dividends + h.realised, 0) };
-  });
-  const bulls = scores.filter((s) => s.label === "Bullish").length, bears = scores.filter((s) => s.label === "Bearish").length;
-
-  const setup = [
-    { done: !!process.env.EODHD_API_KEY, text: "Add a free EODHD key (EODHD_API_KEY) for prices" },
-    { done: ngxCount > 0, text: "Load the NGX company list (button below)" },
-    { done: usCount > 0, text: "Load the US company list (button below)" },
-    { done: holdings.length > 0, text: "Add your Bamboo / Afro Invest holdings on Portfolio" },
-    { done: !!process.env.ANTHROPIC_API_KEY, text: "Add an Anthropic key (ANTHROPIC_API_KEY) for Ask MktLens" },
-    { done: !!process.env.TELEGRAM_BOT_TOKEN && !!process.env.TELEGRAM_CHAT_ID, text: "Connect Telegram for alerts" },
+  const tiles: [string, string, string, number | null, number[]?][] = [
+    ["NGX average stock", pct(d1), `1 month ${pct(b.market1m)}`, d1, idx.slice(-60)],
+    ["Breadth", `${b.breadth.adv} ▲  ${b.breadth.dec} ▼`, `${b.breadth.above50 ?? "—"}% above 50-day avg`, b.breadth.adv - b.breadth.dec],
+    ["Market mood", b.regime.label, b.regime.score != null ? `${b.regime.score}/100` : "", b.regime.score == null ? null : b.regime.score - 50],
+    ["Brent crude", last("brent") ? `$${last("brent")!.value.toFixed(2)}` : "—", `1 month ${pct(b.macroMoves.brent)}`, b.macroMoves.brent ?? null, macro.brent?.map((r) => r.value)],
+    ["Dollar in naira", last("usdngn") ? naira(last("usdngn")!.value) : "—", `1 month ${pct(b.macroMoves.usdngn)}`, b.macroMoves.usdngn == null ? null : -b.macroMoves.usdngn, macro.usdngn?.map((r) => r.value)],
+    ["CBN rate (MPR)", mpr != null ? `${mpr}%` : "—", infl != null ? `inflation ${infl}%` : "", null],
   ];
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="page-title">Market board</h1>
-          <p className="page-sub">{new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" })} · prices up to <span className={staleDays(fresh.lastPriceDay) > 4 ? "text-warn" : "text-fg"}>{fresh.lastPriceDay ?? "none yet"}</span> · news checked {fmt(fresh.lastNews)}</p>
-        </div>
-        <p className="text-xs text-muted num">{ngxCount.toLocaleString()} NGX · {usCount.toLocaleString()} US companies · {scores.length} scored</p>
-      </div>
+      <PageHead title="Overview" sub={<>Nigerian Exchange, close of {b.asOf} · scores rebuilt {new Date(b.computedAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" })}</>}
+        right={<span className="text-xs text-muted num">{b.rows.length} stocks · {scored.length} scored</span>} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {totals.flatMap((t) => [
-          ["Portfolio value" + (totals.length > 1 ? ` (${t.cur})` : ""), money(t.value, t.cur), ""],
-          ["Unrealised P/L", `${money(t.pl, t.cur)}`, pct(t.plPct), t.pl],
-        ] as [string, string, string, number?][]).concat([
-          ["Board mood", `${bulls} bullish · ${bears} bearish`, `of ${scores.length} scored stocks`],
-          ["Alerts (recent)", String(alerts.length), alerts[0] ? `latest ${fmt(alerts[0].createdAt)}` : "none yet"],
-        ]).map(([k, v, sub, sign]) => (
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        {tiles.map(([k, v, sub, sign, spark]) => (
           <div key={k} className="card">
             <div className="text-[0.65rem] uppercase tracking-wider text-muted">{k}</div>
-            <div className={`num text-lg mt-1 ${sign == null ? "" : sign >= 0 ? "text-up" : "text-down"}`}>{v}</div>
-            {sub && <div className="text-xs text-muted num">{sub}</div>}
+            <div className={`num text-lg mt-1 ${sign == null ? "" : tone(sign)}`}>{v}</div>
+            <div className="flex items-end justify-between gap-2"><span className="text-[0.7rem] text-muted num">{sub}</span>{spark && spark.length > 2 && <Sparkline values={spark} width={80} height={24} className="w-20 h-6" />}</div>
           </div>
         ))}
       </div>
 
-      {setup.some((s) => !s.done) && (
-        <div className="card">
-          <div className="panel-h"><h2>Getting started</h2><span className="text-xs text-muted">{setup.filter((s) => s.done).length}/{setup.length} done</span></div>
-          <ul className="text-sm grid md:grid-cols-2 gap-1">
-            {setup.map((s) => <li key={s.text} className={s.done ? "text-up" : "text-muted"}>{s.done ? "✓" : "○"} {s.text}</li>)}
+      <div className="grid xl:grid-cols-3 gap-4">
+        <Panel title="Today's briefing" className="xl:col-span-2" right={<span className="text-xs text-muted">written from the data</span>}>
+          <ul className="space-y-2 text-sm">
+            {brief.map((l) => <li key={l.tag} className="flex gap-3"><span className="hud-label w-16 shrink-0 pt-0.5 !text-accent">{l.tag}</span><span>{l.text}</span></li>)}
           </ul>
-        </div>
-      )}
-
-      <div className="grid lg:grid-cols-3 gap-4">
-        <div className="card lg:col-span-2">
-          <div className="panel-h"><h2>Scores: my stocks</h2><Link href="/scanner" className="text-xs text-accent">Full scanner →</Link></div>
-          {myScores.length ? <ScoreTable rows={myScores} compact /> : (
-            <p className="text-sm text-muted">No scores yet. Add holdings or watchlist stocks, then press “Update prices for my stocks”. Each stock needs 30+ days of prices. You can also open any company and press “Load prices”.</p>
-          )}
-        </div>
-        <div className="card">
-          <div className="panel-h"><h2>Top movers (last session)</h2></div>
-          {movers.length === 0 ? <p className="text-sm text-muted">Movers show once prices are loaded.</p> : (
-            <div className="space-y-3 text-sm">
-              {[["Gainers", gainers], ["Losers", losers]].map(([label, list]) => (
-                <div key={label as string}>
-                  <div className="text-xs text-muted mb-1">{label as string}</div>
-                  {(list as typeof gainers).map((m) => (
-                    <Link key={m.companyId} href={companyPath(m)} className="flex justify-between py-0.5 hover:text-accent">
-                      <span className="font-medium">{m.ticker}</span>
-                      <span className={`num ${m.dayChg! >= 0 ? "text-up" : "text-down"}`}>{pct(m.dayChg)}</span>
-                    </Link>
-                  ))}
-                  {(list as typeof gainers).length === 0 && <p className="text-xs text-muted">None</p>}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        </Panel>
+        <Panel title="Coming up" right={<Link href="/calendar" className="text-xs text-accent">Calendar →</Link>}>
+          {events.length ? <ul className="text-sm space-y-1.5">{events.slice(0, 8).map(({ e, t }) => (
+            <li key={e.id} className="flex gap-2"><span className="num text-xs text-muted w-20 shrink-0">{e.day}</span><span className={e.importance >= 3 ? "text-accent" : ""}>{t ? <Tick t={t} className="mr-1" /> : null}{e.title.replace(`${t}: `, "")}</span></li>))}</ul>
+            : <p className="text-sm text-muted">No events in the next 30 days yet.</p>}
+        </Panel>
       </div>
 
       <div className="grid lg:grid-cols-3 gap-4">
-        <div className="card lg:col-span-2">
-          <div className="panel-h"><h2>News on my stocks</h2><Link href="/news" className="text-xs text-accent">All news →</Link></div>
-          <NewsList items={myNews} />
-        </div>
-        <div className="card">
-          <div className="panel-h"><h2>Alerts</h2><span className="text-xs text-muted">sent to Telegram</span></div>
-          {alerts.length === 0 ? <p className="text-sm text-muted">No alerts yet. You&apos;ll get one when a stock you hold moves 5%+ or is in the news.</p> : (
-            <ul className="text-sm space-y-2">{alerts.map((a) => (
-              <li key={a.id}><span className="text-[0.65rem] text-muted uppercase">{a.kind.replace("_", " ")} · {fmt(a.createdAt)}{a.sentAt ? " · sent" : ""}</span><br />
-                {a.sourceUrl ? <a href={a.sourceUrl} target="_blank" rel="noopener noreferrer" className="hover:text-accent">{a.message}</a> : a.message}</li>))}</ul>)}
-        </div>
+        <Panel title="Strongest scores" right={<Link href="/scanner" className="text-xs text-accent">Trade scanner →</Link>}>
+          <ScoreList rows={scored.slice(0, 8)} />
+        </Panel>
+        <Panel title="Weakest scores" right={<Link href="/scanner?sort=asc" className="text-xs text-accent">All →</Link>}>
+          <ScoreList rows={scored.slice(-8).reverse()} />
+        </Panel>
+        <Panel title="Movers today" right={<Link href="/market" className="text-xs text-accent">Market map →</Link>}>
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            {[["Up", movers.slice(0, 7).filter((r) => r.d1! > 0)], ["Down", movers.slice(-7).reverse().filter((r) => r.d1! < 0)]].map(([l, list]) => (
+              <div key={l as string}><div className="text-xs text-muted mb-1">{l as string}</div>
+                {(list as typeof movers).map((r) => <div key={r.id} className="flex justify-between py-0.5"><Tick t={r.t} /><span className={`num ${tone(r.d1)}`}>{pct(r.d1)}</span></div>)}
+                {!(list as typeof movers).length && <p className="text-xs text-muted">None</p>}
+              </div>))}
+          </div>
+        </Panel>
       </div>
 
-      <div className="card">
-        <div className="panel-h"><h2>Data controls</h2><span className="text-xs text-muted">Company list updated {fmt(fresh.companyList)} · last Telegram alert {fmt(fresh.lastTelegram)}</span></div>
-        <div className="flex flex-wrap gap-3">
-          <ActionButton action={importNgxCompanies} label={ngxCount ? `Refresh NGX list (${ngxCount})` : "Load NGX companies"} />
-          <ActionButton action={importUsCompanies} label={usCount ? `Refresh US list (${usCount.toLocaleString()})` : "Load US companies"} />
-          <ActionButton action={syncPrices} label="Update prices for my stocks" />
-          <ActionButton action={refreshNewsAction} label="Refresh news" />
-        </div>
-        <p className="text-xs text-muted mt-2">Prices update automatically every weekday at 5 PM Lagos time. The free price plan allows 20 price loads a day.</p>
+      <div className="grid lg:grid-cols-2 gap-4">
+        <Panel title="Latest NGX filings" right={<Link href="/filings" className="text-xs text-accent">All filings →</Link>}><FilingList items={filings} /></Panel>
+        <Panel title="News & policy" right={<Link href="/news" className="text-xs text-accent">All news →</Link>}><NewsList items={news} /></Panel>
       </div>
 
-      <div className="card"><ScoreHowTo /></div>
+      <div className="grid lg:grid-cols-2 gap-4">
+        <Panel title="Sectors this month">
+          <table className="tbl"><thead><tr><th>Sector</th><th className="text-right">Day</th><th className="text-right">Week</th><th className="text-right">Month</th><th className="text-right">Avg score</th></tr></thead>
+            <tbody>{b.sectors.filter((s) => s.count >= 2).map((s) => (
+              <tr key={s.sector}><td><Link href={`/market?sector=${encodeURIComponent(s.sector)}`} className="hover:text-accent">{sectorLabel(s.sector)}</Link> <span className="text-xs text-muted">{s.count}</span></td>
+                <td className={`num text-right ${tone(s.d1)}`}>{pct(s.d1)}</td><td className={`num text-right ${tone(s.w1)}`}>{pct(s.w1)}</td><td className={`num text-right ${tone(s.m1)}`}>{pct(s.m1)}</td><td className="text-right"><Score s={s.score} /></td></tr>))}</tbody></table>
+        </Panel>
+        <Panel title="Score shifts" right={<span className="text-xs text-muted">bias changed since last run</span>}>
+          {b.shifts.length ? <ul className="text-sm space-y-1">{b.shifts.slice(0, 12).map((s) => <li key={s.id} className="flex justify-between"><Tick t={s.t} /><span className="text-xs"><span className="text-muted">{s.from} →</span> <Score s={s.score} /></span></li>)}</ul>
+            : <p className="text-sm text-muted">No stock changed bias since the last run.</p>}
+        </Panel>
+      </div>
     </div>
+  );
+}
+
+function ScoreList({ rows }: { rows: { id: number; t: string; n: string; score: number | null; d1: number | null }[] }) {
+  if (!rows.length) return <p className="text-sm text-muted">Scores appear once stocks have a month of prices.</p>;
+  return (
+    <ul className="text-sm divide-y divide-line">
+      {rows.map((r) => (
+        <li key={r.id} className="flex items-center justify-between gap-2 py-1.5">
+          <span className="min-w-0"><Tick t={r.t} /> <span className="text-xs text-muted truncate">{r.n}</span></span>
+          <span className="flex items-center gap-2"><span className={`num text-xs ${tone(r.d1)}`}>{pct(r.d1)}</span><Score s={r.score} /></span>
+        </li>))}
+    </ul>
   );
 }

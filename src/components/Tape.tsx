@@ -1,31 +1,24 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { getDb, schema } from "@/db";
 import { isAuthed } from "@/lib/auth";
-import { lastMoves } from "@/lib/score";
-import { companyPath } from "@/lib/companies";
+import { getBoard } from "@/lib/board";
 
-/** Scrolling strip of the latest close and day change for holdings and watchlist. */
+/** Scrolling strip: the 30 most-traded NGX stocks, latest close and day change. */
 export async function Tape() {
   await connection();
   if (!(await isAuthed())) return null;
-  let moves: Awaited<ReturnType<typeof lastMoves>> = [];
-  try {
-    const db = await getDb();
-    const held = await db.selectDistinct({ id: schema.transactions.companyId }).from(schema.transactions);
-    const watched = await db.selectDistinct({ id: schema.watchlist.companyId }).from(schema.watchlist);
-    moves = await lastMoves([...new Set([...held, ...watched].map((r) => r.id))]);
-  } catch { return null; }
-  if (!moves.length) return <div className="text-xs text-muted px-4 py-1.5">Ticker tape: add holdings or watchlist stocks and load their prices to see them here.</div>;
-  const items = [...moves, ...moves];
+  const b = await getBoard().catch(() => null);
+  if (!b?.rows.length) return <div className="text-xs text-muted px-4 py-1.5">NGX tape appears after the first data update.</div>;
+  const top = [...b.rows].filter((r) => r.day === b.asOf).sort((x, y) => y.v20 - x.v20).slice(0, 30);
+  const items = [...top, ...top];
   return (
-    <div className="overflow-hidden whitespace-nowrap text-xs py-1.5" aria-label="Ticker tape">
-      <div className="tape inline-flex gap-8 pl-4">
+    <div className="overflow-hidden whitespace-nowrap text-xs py-1.5" aria-label="NGX ticker tape">
+      <div className="tape inline-flex gap-7 pl-4">
         {items.map((m, i) => (
-          <Link key={i} href={companyPath(m)} className="inline-flex gap-2 num" aria-hidden={i >= moves.length}>
-            <span className="text-fg font-semibold">{m.ticker}</span>
+          <Link key={i} href={`/stocks/${m.t}`} className="inline-flex gap-2 num" aria-hidden={i >= top.length} tabIndex={i >= top.length ? -1 : undefined}>
+            <span className="text-fg font-semibold">{m.t}</span>
             <span className="text-muted">{m.last.toLocaleString("en-NG", { maximumFractionDigits: 2 })}</span>
-            <span className={(m.chg ?? 0) >= 0 ? "text-up" : "text-down"}>{m.chg == null ? "" : `${m.chg >= 0 ? "▲" : "▼"} ${Math.abs(m.chg).toFixed(2)}%`}</span>
+            <span className={(m.d1 ?? 0) > 0 ? "text-up" : (m.d1 ?? 0) < 0 ? "text-down" : "text-muted"}>{m.d1 == null ? "" : `${m.d1 > 0 ? "▲" : m.d1 < 0 ? "▼" : "■"} ${Math.abs(m.d1).toFixed(2)}%`}</span>
           </Link>
         ))}
       </div>

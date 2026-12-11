@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db";
 import { FEEDS, THEMES, type Feed } from "./feeds";
 import { buildMatchers } from "./match";
 import { queueAlert } from "../alerts";
+import { topicsFor } from "../sectors";
 
 type RawItem = { title: string; url: string; summary: string; publishedAt: Date | null; feed: Feed };
 
@@ -43,7 +44,6 @@ export async function refreshNews() {
   const db = await getDb();
   const companies = await db.select({ id: schema.companies.id, ticker: schema.companies.ticker, name: schema.companies.name }).from(schema.companies);
   const matchers = buildMatchers(companies);
-  const held = new Set((await db.selectDistinct({ id: schema.transactions.companyId }).from(schema.transactions)).map((r) => r.id));
   const watched = new Set((await db.selectDistinct({ id: schema.watchlist.companyId }).from(schema.watchlist)).map((r) => r.id));
 
   const errors: string[] = [];
@@ -52,7 +52,7 @@ export async function refreshNews() {
   let added = 0, tagged = 0;
   for (const item of batches.flat()) {
     const text = `${item.title}. ${item.summary}`;
-    const themes = Object.entries(THEMES).filter(([, re]) => re.test(text)).map(([t]) => t);
+    const themes = [...Object.entries(THEMES).filter(([, re]) => re.test(text)).map(([t]) => t), ...topicsFor(text).map((d) => `policy:${d.key}`)];
     const hits = matchers.map((m) => ({ m, why: m.test(text) })).filter((h) => h.why);
     if (!themes.length && !hits.length) continue; // not market news
     const official = item.feed.kind === "official";
@@ -69,10 +69,10 @@ export async function refreshNews() {
     for (const { m, why } of hits) {
       await db.insert(schema.newsCompanies).values({ newsId: row.id, companyId: m.id, why }).onConflictDoNothing();
       tagged++;
-      if (held.has(m.id) || watched.has(m.id)) {
+      if (watched.has(m.id)) {
         await queueAlert({
           companyId: m.id, kind: themes.includes("insider dealing") ? "insider" : themes.includes("dividend") ? "dividend" : "news",
-          message: `${m.ticker}${held.has(m.id) ? " (you hold this)" : ""}: ${item.title} — ${item.feed.name}${official ? "" : " · one source so far, be careful"}`,
+          message: `${m.ticker}: ${item.title} — ${item.feed.name}${official ? "" : " · one source so far, be careful"}`,
           sourceUrl: item.url,
         });
       }

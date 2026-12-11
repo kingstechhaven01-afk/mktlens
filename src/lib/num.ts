@@ -14,3 +14,7 @@ export function pct(v: number | null) {
 export const isoDaysAgo = (days: number) => new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
 /** How many days old a YYYY-MM-DD date is. */
 export const ageDays = (day: string) => (Date.now() - new Date(day).getTime()) / 864e5;
+/** Milliseconds since a date. */
+export const msSince = (d: Date | string) => Date.now() - (typeof d === "string" ? Date.parse(d) : d.getTime());
+/** A Date `days` days ago. */
+export const daysAgo = (days: number) => new Date(Date.now() - days * 864e5);

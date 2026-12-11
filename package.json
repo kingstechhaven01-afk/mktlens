@@ -9,12 +9,11 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.18.0",
     "@electric-sql/pglite": "^0.6.2",
     "drizzle-orm": "^0.45.4",
     "fast-xml-parser": "^5.12.1",
+    "lightweight-charts": "^5.4.0",
     "next": "16.5.1",
-    "papaparse": "^5.7.1",
     "postgres": "^4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -24,7 +23,6 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
-    "@types/papaparse": "^5.5.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",

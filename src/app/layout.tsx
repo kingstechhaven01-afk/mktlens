@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SideNav, MobileNav } from "@/components/Nav";
 import { Tape } from "@/components/Tape";
-import { AssistantDock } from "@/components/assistant/AssistantDock";
 import "./globals.css";
 
 const sans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -12,7 +11,7 @@ const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "MktLens",
-  description: "Personal market research terminal: NGX and US stocks.",
+  description: "Market intelligence terminal for the Nigerian Exchange.",
   manifest: "/manifest.webmanifest",
 };
 export const viewport: Viewport = { themeColor: "#050608" };
@@ -39,10 +38,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <header className="sticky top-0 z-10 bg-bg/90 backdrop-blur border-b border-line">
             <div className="flex items-center gap-3 px-4 py-2">
               <div className="lg:hidden"><Logo /></div>
-              <form action="/companies" className="flex-1 max-w-md ml-auto lg:ml-0">
-                <input name="q" placeholder="Search any NGX or US company, e.g. MTNN, Dangote, AAPL" className="input py-1.5" aria-label="Search companies" />
+              <form action="/stocks" className="flex-1 max-w-md ml-auto lg:ml-0">
+                <input name="q" placeholder="Search any NGX stock: MTNN, Dangote, Zenith…" className="input py-1.5" aria-label="Search companies" />
               </form>
-              <span className="hidden md:inline text-[0.7rem] text-muted num">NGX · US</span>
+              <span className="hidden md:inline text-[0.7rem] text-muted num">Nigerian Exchange · end of day</span>
             </div>
             <Suspense><MobileNav /></Suspense>
             <div className="border-t border-line bg-panel"><Suspense fallback={<div className="h-7" />}><Tape /></Suspense></div>
@@ -50,7 +49,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <main className="w-full max-w-7xl mx-auto px-4 py-5 flex-1">
             <Suspense fallback={<p className="text-muted text-sm">Loading…</p>}>{children}</Suspense>
           </main>
-          <Suspense><AssistantDock /></Suspense>
           <footer className="lg:hidden px-4 py-4 text-xs text-muted">Research support only, not financial advice.</footer>
         </div>
       </body>
