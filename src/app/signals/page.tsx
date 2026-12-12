@@ -6,6 +6,8 @@ import { getBoard, getLinks, getStudy, type Row } from "@/lib/board";
 import { latestFilings, upcomingEvents } from "@/lib/info";
 import { latestNews } from "@/lib/news/query";
 import { DRIVERS, sectorLabel } from "@/lib/sectors";
+import { mayMoveNext } from "@/lib/ripple";
+import { MayMoveList } from "@/components/MayMove";
 import { isoDaysAgo, n } from "@/lib/num";
 import { PageHead, Panel, Tick, NoData, pct, tone } from "@/components/ui";
 
@@ -77,6 +79,8 @@ export default async function Signals({ searchParams }: PageProps<"/signals">) {
               </tr>))}</tbody></table>{filingRows.length > shown.length && <p className="text-xs text-muted mt-2">Showing the 25 strongest of {filingRows.length}. <Link prefetch={false} href="/filings" className="text-accent">See all filings →</Link></p>}</div>
         ) : <p className="text-sm text-muted">No price-moving filings in this window yet.</p>}
       </Panel>
+
+      <Panel title="May move next session · ripple from connected stocks"><MayMoveList items={mayMoveNext(b, links)} limit={15} /></Panel>
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Panel title={`Unusual trading · volume 2.5× normal or more`}>

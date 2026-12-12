@@ -5,7 +5,8 @@ import { and, asc, eq, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { n, msSince } from "@/lib/num";
 import { findCompany } from "@/lib/companies";
-import { getBoard, getLinks, latestScore, scoreHistory } from "@/lib/board";
+import { getBoard, getLinks, getStudy, latestScore, scoreHistory } from "@/lib/board";
+import { mayMoveNext } from "@/lib/ripple";
 import { latestFilings, upcomingEvents } from "@/lib/info";
 import { latestNews } from "@/lib/news/query";
 import { sectorLabel, DRIVERS } from "@/lib/sectors";
@@ -25,12 +26,13 @@ export default async function Stock({ params }: PageProps<"/stocks/[ticker]">) {
   const c = await findCompany(ticker);
   if (!c) notFound();
   const db = await getDb();
-  const [prices, sc, hist, board, links, filings, news, events, rels, watched] = await Promise.all([
+  const [prices, sc, hist, board, links, filings, news, events, rels, watched, study, policy] = await Promise.all([
     db.select().from(schema.prices).where(eq(schema.prices.companyId, c.id)).orderBy(asc(schema.prices.day)),
     latestScore(c.id), scoreHistory(c.id), getBoard(), getLinks(),
     latestFilings({ companyId: c.id, limit: 25 }), latestNews({ companyIds: [c.id], limit: 15 }), upcomingEvents(90, c.id),
     db.select().from(schema.relationships).where(or(eq(schema.relationships.fromCompanyId, c.id), eq(schema.relationships.toCompanyId, c.id))),
     db.select().from(schema.watchlist).where(and(eq(schema.watchlist.owner, "me"), eq(schema.watchlist.companyId, c.id))).limit(1),
+    getStudy(), latestNews({ theme: "policy:", limit: 120 }),
   ]);
   const row = board?.rows.find((r) => r.id === c.id);
   const byId = new Map((board?.rows ?? []).map((r) => [r.id, r]));
@@ -39,6 +41,32 @@ export default async function Stock({ params }: PageProps<"/stocks/[ticker]">) {
   const insider90 = filings.filter((f) => f.category === "insider" && msSince(f.publishedAt) < 90 * 864e5).length;
   const last = prices.at(-1);
   const sectorDrivers = DRIVERS.filter((d) => d.sectors.includes((c.sector ?? "").toUpperCase()));
+
+  // Signals for this stock: things that often come before a move.
+  const CATN: Record<string, string> = { results: "results", forecast: "earnings forecast", dividend: "dividend / corporate action", insider: "director dealing", capital: "capital raise", management: "management change", regulatory: "regulatory filing" };
+  const signals: { tone: "up" | "down" | "warn" | "muted"; text: React.ReactNode }[] = [];
+  if (row?.rv != null && row.rv >= 2) signals.push({ tone: "warn", text: <>Volume on {row.day} was <b>{row.rv}×</b> its normal level. Heavy trading often comes before news is public.</> });
+  const mm = board && mayMoveNext(board, links).find((m) => m.id === c.id);
+  if (mm) signals.push({ tone: mm.dir > 0 ? "up" : "down", text: <>{mm.from.slice(0, 3).map((f, i) => <span key={f.t}>{i ? ", " : ""}<Tick t={f.t} /> {pct(f.d1, 1)}</span>)} on the last trading day. {c.ticker} usually moves the day after them, so it <b>may {mm.dir > 0 ? "rise" : "fall"}</b> next session.</> });
+  for (const f of filings.filter((x) => msSince(x.publishedAt) < 14 * 864e5 && CATN[x.category]).slice(0, 4)) {
+    const cell = study?.cells[`${f.category}|${f.tone}`] ?? study?.cells[`${f.category}|all`];
+    signals.push({ tone: f.tone === "positive" ? "up" : f.tone === "negative" ? "down" : "muted", text: <>New {CATN[f.category]} filed {f.publishedAt.toISOString().slice(0, 10)}: <a href={f.url} target="_blank" rel="noreferrer" className="hover:underline">{f.title}</a>.{cell?.d5 != null ? <> Across NGX, this kind of filing was followed by {pct(cell.d5)} on average over 5 days ({cell.n} cases).</> : null}</> });
+  }
+  for (const d of sectorDrivers) {
+    const items = policy.filter((x) => x.themes?.split(",").includes(`policy:${d.key}`) && x.publishedAt && msSince(x.publishedAt) < 14 * 864e5);
+    if (items.length) signals.push({ tone: "muted", text: <>{items.length} {items.length === 1 ? "story" : "stories"} on <b>{d.label}</b> in the last 2 weeks, which usually hits {sectorLabel(c.sector)}. Latest: <a href={items[0].url} target="_blank" rel="noreferrer" className="hover:underline">{items[0].title}</a>. <Link prefetch={false} href={`/signals?topic=${d.key}&days=30`} className="text-accent">More →</Link></> });
+  }
+  const soon = events.find(({ e }) => e.day >= new Date().toISOString().slice(0, 10) && msSince(e.day) > -14 * 864e5);
+  if (soon) signals.push({ tone: "warn", text: <>Coming up {soon.e.day}: {soon.e.title}.</> });
+  // How this stock itself reacted after its own filings.
+  const own = new Map<string, number[]>();
+  for (const f of filings) {
+    const day = f.publishedAt.toISOString().slice(0, 10), i = prices.findIndex((p) => p.day >= day);
+    if (i < 1 || i + 4 >= prices.length || !CATN[f.category]) continue;
+    const base = n(prices[i - 1].close); if (base > 0) (own.get(f.category) ?? own.set(f.category, []).get(f.category)!).push((n(prices[i + 4].close) / base - 1) * 100);
+  }
+  for (const [cat, v] of own) if (v.length >= 2) { const a = v.reduce((x, y) => x + y, 0) / v.length;
+    signals.push({ tone: a > 0 ? "up" : "down", text: <>After its last {v.length} {CATN[cat]} filings, {c.ticker} moved <b className={tone(a)}>{pct(a)}</b> on average over the next 5 trading days.</> }); }
 
   return (
     <div className="space-y-4">
@@ -86,6 +114,11 @@ export default async function Stock({ params }: PageProps<"/stocks/[ticker]">) {
           ) : <p className="text-sm text-muted">Needs about a month of prices to score.</p>}
         </Panel>
       </div>
+
+      <Panel title={`Signals to check · ${signals.length}`} right={<Link prefetch={false} href="/signals" className="text-xs text-accent">All early signals →</Link>}>
+        {signals.length ? <ul className="space-y-1.5 text-sm">{signals.map((x, i) => <li key={i} className="flex gap-2"><span className={x.tone === "up" ? "text-up" : x.tone === "down" ? "text-down" : x.tone === "warn" ? "text-warn" : "text-muted"}>●</span><span>{x.text}</span></li>)}</ul>
+          : <p className="text-sm text-muted">Nothing unusual right now: no new filings, unusual volume, ripple from connected stocks, or policy news for its sector in the last 2 weeks.</p>}
+      </Panel>
 
       <div className="grid lg:grid-cols-3 gap-4">
         <Panel title="What moves it">

@@ -271,6 +271,7 @@ export async function compute(db: Db) {
     .from(schema.disclosures).where(gte(schema.disclosures.publishedAt, new Date(since)));
   const study = filingStudy(new Map(stocks.map((x) => [x.id, x.s])), fl.filter((f) => f.c != null).map((f) => ({ c: f.c!, category: f.category, tone: f.tone, day: f.at.toISOString().slice(0, 10) })));
   await put("study", { computedAt: new Date().toISOString(), filings: fl.length, cells: study });
+  try { (await import("next/cache")).revalidateTag("board", { expire: 0 }); } catch { /* outside Next (scripts) */ }
   return { count: scored.length, message: `Scored ${scored.length} stocks for ${scoreDay}; ${stats.size} with prices.` };
 }
 

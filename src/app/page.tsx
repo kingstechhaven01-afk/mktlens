@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { getBoard } from "@/lib/board";
+import { getBoard, getLinks } from "@/lib/board";
+import { mayMoveNext } from "@/lib/ripple";
+import { MayMoveList } from "@/components/MayMove";
 import { briefing } from "@/lib/briefing";
 import { facts, filingCounts, latestFilings, upcomingEvents, macroSeries } from "@/lib/info";
 import { latestNews } from "@/lib/news/query";
@@ -14,8 +16,8 @@ export default async function Overview() {
   await connection();
   const b = await getBoard();
   if (!b) return <div className="space-y-4"><PageHead title="Overview" /><NoData /></div>;
-  const [f, counts, events, filings, news, macro] = await Promise.all([
-    facts(), filingCounts(1), upcomingEvents(30), latestFilings({ limit: 10 }), latestNews({ limit: 8 }), macroSeries(["brent", "usdngn"], 60),
+  const [links, f, counts, events, filings, news, macro] = await Promise.all([
+    getLinks(), facts(), filingCounts(1), upcomingEvents(30), latestFilings({ limit: 10 }), latestNews({ limit: 8 }), macroSeries(["brent", "usdngn"], 60),
   ]);
   const mpr = f.latest.get("mpr")?.value ?? null, infl = f.latest.get("inflation")?.value ?? null;
   const brief = briefing(b, { filings: counts, events: events.map((e) => ({ day: e.e.day, title: e.e.title })), mpr, inflation: infl });
@@ -79,6 +81,10 @@ export default async function Overview() {
           </div>
         </Panel>
       </div>
+
+      <Panel title="May move next session · ripple from connected stocks" right={<Link prefetch={false} href="/signals" className="text-xs text-accent">Early signals →</Link>}>
+        <MayMoveList items={mayMoveNext(b, links)} limit={8} />
+      </Panel>
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Panel title="Latest NGX filings" right={<Link prefetch={false} href="/filings" className="text-xs text-accent">All filings →</Link>}><FilingList items={filings} /></Panel>

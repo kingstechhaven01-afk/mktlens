@@ -1,5 +1,6 @@
 import "server-only";
 import { desc, eq, inArray } from "drizzle-orm";
+import { cacheLife, cacheTag } from "next/cache";
 import { getDb, schema } from "@/db";
 import type { Links, Driver } from "./engine/compute";
 
@@ -18,11 +19,17 @@ export const DRIVER_KEYS = ["price", "momentum", "participation", "macro", "disc
 export const DRIVER_SHORT = ["Price", "Mom.", "Buying", "Macro", "Filings", "News", "Season", "Fund."];
 
 export async function getBoard(): Promise<Board | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("board");
   const db = await getDb();
   const [r] = await db.select().from(schema.kv).where(eq(schema.kv.key, "board"));
   return (r?.value as Board) ?? null;
 }
 export async function getLinks(): Promise<Record<string, Links>> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("board");
   const db = await getDb();
   const [r] = await db.select().from(schema.kv).where(eq(schema.kv.key, "links"));
   return (r?.value as Record<string, Links>) ?? {};
@@ -48,6 +55,9 @@ export async function companiesById(ids: number[]) {
 export const labelOf = (s: number | null) => (s == null ? null : s >= 60 ? "Bullish" : s <= 40 ? "Bearish" : "Neutral");
 export type Study = { computedAt: string; filings: number; cells: Record<string, import("./engine/compute").StudyCell> };
 export async function getStudy(): Promise<Study | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("board");
   const db = await getDb();
   const [r] = await db.select().from(schema.kv).where(eq(schema.kv.key, "study"));
   return (r?.value as Study) ?? null;
